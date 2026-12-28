@@ -134,6 +134,7 @@ final class Model: ObservableObject {
         var demand = Sampler.Demand(what: 0, seconds: Self.interval)
         for viewer in viewers {
             let shown: Int = switch viewer {
+            case .main where Self.demo: S_ALL     // no gaps in the charts of the screenshots
             case .main: S_ALL & ~(section == .processes ? 0 : S_PROCS) & ~(section == .ports ? 0 : S_PORTS)
             case .menu: S_CPU | S_MEM | S_GPU | S_TEMP_CPU | S_THERMAL | S_BATTERY | S_PROCS
             case .floating: S_CPU | S_MEM | S_GPU | S_TEMP_CPU | S_THERMAL | S_BATTERY | S_NET | S_POWER

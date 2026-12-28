@@ -11,7 +11,7 @@ Temperature, CPU, GPU, memory, network, disk, power and USB-C ports for Apple si
 
 ## Highlights
 
-- **Light on your Mac.** 0.3% of one CPU core in the menu bar, about 1.5% with the full window open, roughly 45 MB of memory and a 2 MB app.
+- **Light on your Mac.** 0.3% of one CPU core in the menu bar, about 1.5% with the full window open, roughly 45 MB of memory and an app of just over 1 MB.
 - **Uses only what it shows.** Each view measures just the numbers on screen. Close the window or shrink it, and MacVitals does less work by itself. [How that works](#light-on-your-mac)
 - **Sees what is plugged in.** Each USB-C port, MagSafe and HDMI: which device, how many watts go in or out, and how fast it reads and writes.
 - **Knows how your battery ages.** Capacity left, what wore it out, and a forecast for the coming years with a best and a worst case.
@@ -159,7 +159,7 @@ MacVitals theo dõi nhiệt độ (°C hoặc °F), CPU, GPU, RAM, mạng, ổ �
 
 ### Điểm nổi bật
 
-- **Rất nhẹ máy.** Chỉ tốn khoảng 0,3% một nhân CPU khi nằm trên thanh menu, 1,5% khi mở cửa sổ chính, khoảng 45 MB RAM, app nặng 2 MB.
+- **Rất nhẹ máy.** Chỉ tốn khoảng 0,3% một nhân CPU khi nằm trên thanh menu, 1,5% khi mở cửa sổ chính, khoảng 45 MB RAM, app chỉ nặng hơn 1 MB.
 - **Hiện gì đo nấy.** Mỗi chế độ chỉ đo những số đang hiển thị. Đóng hoặc thu nhỏ cửa sổ là app tự giảm việc, không chiếm tài nguyên vô ích.
 - **Biết đang cắm gì.** Từng cổng USB-C, MagSafe và HDMI: thiết bị gì, điện vào hay ra bao nhiêu watt, đọc và ghi nhanh cỡ nào.
 - **Biết pin chai ra sao.** Dung lượng còn lại, chai vì đâu, và dự báo cho các năm tới.

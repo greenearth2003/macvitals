@@ -47,6 +47,8 @@ NOTICES := LICENSE THIRD_PARTY_NOTICES.md
 $(APP)/Contents/_CodeSignature: $(B)/app.bin Resources/Info.plist Resources/AppIcon.icns $(WORDS) $(NOTICES)
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
 	cp $(B)/app.bin $(APP)/Contents/MacOS/MacVitals
+	# Without symbols the app is less than half the size. app.bin keeps them for debugging.
+	strip -rSTx $(APP)/Contents/MacOS/MacVitals
 	cp Resources/Info.plist $(APP)/Contents/
 	cp Resources/AppIcon.icns $(NOTICES) $(APP)/Contents/Resources/
 	cp -R Resources/vi.lproj $(APP)/Contents/Resources/

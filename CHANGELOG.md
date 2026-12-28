@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `macvitals --ports` prints the same in the terminal.
 - A guide on the first launch. It points at the real window and lets you try things. Skip it at any step, and find it again in the Help menu.
 - macOS asks about notifications after the guide has explained the heat alerts, not before.
+- The app takes 1.2 MB instead of 2 MB.
 - Fixed: the app's own menu items keep up when you switch the language.
 
 ## [1.1.0] - 2026-12-28
