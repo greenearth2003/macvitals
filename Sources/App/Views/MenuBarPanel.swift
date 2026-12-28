@@ -10,17 +10,17 @@ struct MenuBarPanel: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("CPU temperature").font(.system(size: 11)).foregroundStyle(Color.ink2)
+                    Text(tr("CPU temperature")).font(.system(size: 11)).foregroundStyle(Color.ink2)
                     Degrees(value: s.sensor(T_PCPU)?.now ?? s.sensor(T_SOC)?.now, size: 28)
                 }
                 Spacer()
                 ThermalBadge(level: s.thermal)
             }
-            LiveChart(label: "CPU temperature", traces: [Trace(id: "CPU", color: .orange2, values: feed.history.cpuTemp)], tick: s.tick, top: 120) { String(format: "%.0f °C", $0) }
+            LiveChart(label: tr("CPU temperature"), traces: [Trace(id: "CPU", color: .orange2, values: feed.history.cpuTemp)], tick: s.tick, top: 120) { Format.temp0($0) }
                 .frame(height: 54)
             VStack(spacing: 8) {
                 MeterRow(name: "CPU", value: s.cpu, text: Format.percent(s.cpu))
-                MeterRow(name: "Memory", value: s.memFraction, text: Format.percent(s.memFraction))
+                MeterRow(name: tr("Memory"), value: s.memFraction, text: Format.percent(s.memFraction))
                 MeterRow(name: "GPU", value: s.gpu ?? 0, text: s.gpu.map(Format.percent) ?? "–")
             }
             if let source = s.source {
@@ -32,20 +32,20 @@ struct MenuBarPanel: View {
                     HStack {
                         Text(p.name).lineLimit(1).truncationMode(.middle)
                         Spacer()
-                        Live(String(format: "%.0f%%", p.cpu)).foregroundStyle(Color.ink2)
+                        Live(fmt("%.0f%%", p.cpu)).foregroundStyle(Color.ink2)
                     }
                     .font(.system(size: 12))
                 }
             }
             Divider()
             HStack {
-                Button("Open MacVitals") {
+                Button(tr("Open MacVitals")) {
                     openWindow(id: "main")
                     NSApp.activate(ignoringOtherApps: true)
                 }
-                Button(floating.shown ? "Hide floating" : "Float") { floating.toggle() }.help("A small window that stays above other apps")
+                Button(floating.shown ? tr("Hide floating") : tr("Float")) { floating.toggle() }.help(tr("A small window that stays above other apps"))
                 Spacer()
-                Button("Quit") { NSApp.terminate(nil) }
+                Button(tr("Quit")) { NSApp.terminate(nil) }
             }
         }
         .padding(16).frame(width: 300)

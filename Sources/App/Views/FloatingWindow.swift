@@ -146,16 +146,17 @@ final class FloatingWindow: NSObject, ObservableObject, NSWindowDelegate {
 
 struct FloatingCommands: Commands {
     @ObservedObject var floating: FloatingWindow
+    @AppStorage(Language.key) private var language = Language.system      // redraws the menu when it changes
     var body: some Commands {
         CommandGroup(before: .windowArrangement) {
-            Button(floating.shown ? "Hide Floating Window" : "Show Floating Window") { floating.toggle() }.keyboardShortcut("f", modifiers: [.command, .shift])
+            Button(floating.shown ? tr("Hide Floating Window") : tr("Show Floating Window")) { floating.toggle() }.keyboardShortcut("f", modifiers: [.command, .shift])
         }
     }
 }
 
 private struct FloatingRoot: View {
     @EnvironmentObject private var floating: FloatingWindow
-    var body: some View { FloatingContent(expanded: floating.expanded).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top) }
+    var body: some View { FloatingContent(expanded: floating.expanded).followsPreferences().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top) }
 }
 
 struct FloatingContent: View {
@@ -182,7 +183,7 @@ struct FloatingContent: View {
         .onHover { over in withAnimation(.easeOut(duration: 0.15)) { hovering = over } }
         .onTapGesture(count: 2) { floating.setExpanded(!expanded) }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("MacVitals floating window")
+        .accessibilityLabel(tr("MacVitals floating window"))
     }
 
     private var pill: some View {
@@ -208,11 +209,11 @@ struct FloatingContent: View {
                 LevelIcon(level: hottest)
                 Text("CPU").font(.system(size: 11)).foregroundStyle(Color.ink2)
             }
-            LiveChart(label: "CPU temperature", traces: [Trace(id: "CPU", color: .orange2, values: feed.history.cpuTemp)], tick: s.tick, top: 120) { String(format: "%.0f °C", $0) }
+            LiveChart(label: tr("CPU temperature"), traces: [Trace(id: "CPU", color: .orange2, values: feed.history.cpuTemp)], tick: s.tick, top: 120) { Format.temp0($0) }
                 .frame(height: 44)
             VStack(spacing: 6) {
                 MeterRow(name: "CPU", value: s.cpu, text: Format.percent(s.cpu))
-                MeterRow(name: "Memory", value: s.memFraction, text: Format.percent(s.memFraction))
+                MeterRow(name: tr("Memory"), value: s.memFraction, text: Format.percent(s.memFraction))
                 MeterRow(name: "GPU", value: s.gpu ?? 0, text: s.gpu.map(Format.percent) ?? "–")
             }
             HStack {
@@ -220,7 +221,7 @@ struct FloatingContent: View {
                 Spacer()
                 Label(Format.rate(s.netOut), systemImage: "arrow.up")
                 Spacer()
-                Label(Format.watts(s.systemWatts), systemImage: s.source?.icon ?? "bolt").help(s.source?.explanation ?? "System power")
+                Label(Format.watts(s.systemWatts), systemImage: s.source?.icon ?? "bolt").help(s.source?.explanation ?? tr("System power"))
             }
             .labelStyle(TightLabel()).font(.system(size: 11)).monospacedDigit().foregroundStyle(Color.ink2).lineLimit(1)
         }
@@ -229,9 +230,9 @@ struct FloatingContent: View {
 
     private var controls: some View {
         HStack(spacing: 2) {
-            control(expanded ? "chevron.up" : "chevron.down", expanded ? "Shrink" : "Expand") { floating.setExpanded(!expanded) }
-            control("macwindow", "Open MacVitals") { openWindow(id: "main"); floating.openMain() }
-            control("xmark", "Close") { floating.hide() }
+            control(expanded ? "chevron.up" : "chevron.down", expanded ? tr("Shrink") : tr("Expand")) { floating.setExpanded(!expanded) }
+            control("macwindow", tr("Open MacVitals")) { openWindow(id: "main"); floating.openMain() }
+            control("xmark", tr("Close")) { floating.hide() }
         }
         .padding(3)
         .background(Color.card, in: .capsule)

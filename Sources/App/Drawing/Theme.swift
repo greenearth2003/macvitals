@@ -57,14 +57,25 @@ enum Format {
     static func bytes(_ b: Double, unit base: Double = 1024) -> String {
         var v = b, unit = 0
         while v >= 1000, unit < 4 { v /= base; unit += 1 }
-        return (unit > 0 && v < 10 ? String(format: "%.1f", v) : String(format: "%.0f", v)) + " " + ["B", "KB", "MB", "GB", "TB"][unit]
+        return (unit > 0 && v < 10 ? fmt("%.1f", v) : fmt("%.0f", v)) + " " + ["B", "KB", "MB", "GB", "TB"][unit]
     }
     static func rate(_ b: Double) -> String { bytes(b) + "/s" }
-    static func percent(_ f: Double) -> String { String(format: "%.0f%%", f * 100) }
-    static func temp(_ t: Double?) -> String { t.map { String(format: "%.0f°C", $0) } ?? "–" }
-    static func temp1(_ t: Double?) -> String { t.map { String(format: "%.1f °C", $0) } ?? "–" }
-    static func watts(_ w: Double?) -> String { w.map { String(format: "%.1f W", $0) } ?? "–" }
-    static func duration(_ minutes: Int) -> String { minutes >= 60 ? "\(minutes / 60) h \(minutes % 60) min" : "\(minutes) min" }
+    static func percent(_ f: Double) -> String { fmt("%.0f%%", f * 100) }
+    /// Temperatures come in °C and are shown in the unit chosen in Settings.
+    static func temp(_ t: Double?, decimals: Int = 0, space: String = "") -> String {
+        let unit = TemperatureUnit.current
+        return t.map { fmt("%.*f", decimals, unit.from(celsius: $0)) + space + unit.symbol } ?? "–"
+    }
+    static func temp0(_ t: Double) -> String { temp(t, space: " ") }
+    static func temp1(_ t: Double?) -> String { temp(t, decimals: 1, space: " ") }
+    static func watts(_ w: Double?) -> String { w.map { fmt("%.1f W", $0) } ?? "–" }
+    static func duration(_ minutes: Int) -> String { minutes >= 60 ? tr("%d h %d min", minutes / 60, minutes % 60) : tr("%d min", minutes) }
+    static func month(_ d: Date) -> String {
+        guard Language.isVietnamese else { return d.formatted(.dateTime.month(.abbreviated).year().locale(Language.locale)) }
+        let c = Calendar(identifier: .gregorian).dateComponents([.month, .year], from: d)
+        return "\(c.month ?? 1)/\(c.year ?? 0)"
+    }
+    static func day(_ d: Date) -> String { d.formatted(.dateTime.day().month(Language.isVietnamese ? .defaultDigits : .abbreviated).year().locale(Language.locale)) }
 }
 
 /// Number that changes with every sample. Shown as is: SwiftUI's rolling digits rebuild the window on

@@ -1,0 +1,212 @@
+/* Vietnamese. The English text in the source code is the key. `make test` finds missing and unused lines. */
+
+/* Pages */
+"Overview" = "Tổng quan";
+"Battery" = "Pin";
+"Processes" = "Ứng dụng";
+"Up %@" = "Đã bật %@";
+"This Mac is not supported" = "Máy này chưa được hỗ trợ";
+"MacVitals needs Apple Silicon." = "MacVitals cần máy Mac dùng chip Apple (M1 trở lên).";
+
+/* Header buttons */
+"Hide the floating window (⇧⌘F)" = "Ẩn cửa sổ nổi (⇧⌘F)";
+"Keep the key numbers in a small window above other apps (⇧⌘F)" = "Giữ các số chính trong cửa sổ nhỏ, luôn nằm trên ứng dụng khác (⇧⌘F)";
+"Floating window" = "Cửa sổ nổi";
+"Switch to light. Settings can follow macOS again." = "Chuyển sang giao diện sáng. Vào Cài đặt nếu muốn theo macOS.";
+"Switch to dark. Settings can follow macOS again." = "Chuyển sang giao diện tối. Vào Cài đặt nếu muốn theo macOS.";
+"Switch to light" = "Chuyển sang giao diện sáng";
+"Switch to dark" = "Chuyển sang giao diện tối";
+"Settings" = "Cài đặt";
+"macOS blocks heat alerts from MacVitals. Click, then allow notifications." = "macOS đang chặn cảnh báo nhiệt của MacVitals. Bấm vào đây rồi cho phép thông báo.";
+"Heat alerts are blocked. Open System Settings" = "Cảnh báo nhiệt đang bị chặn. Mở Cài đặt hệ thống";
+
+/* Heat */
+"Heat" = "Độ nóng của máy";
+"Not throttling" = "Chạy đủ tốc độ";
+"Slightly throttled" = "Giảm tốc nhẹ vì nóng";
+"Throttling" = "Đang giảm tốc vì nóng";
+"Unknown" = "Không rõ";
+"CPU efficiency" = "CPU tiết kiệm";
+"CPU performance" = "CPU hiệu năng";
+"CPU super" = "CPU siêu mạnh";
+"Normal" = "Bình thường";
+"Warm, ages faster" = "Hơi nóng, pin nhanh chai";
+"Too hot" = "Quá nóng";
+"Highest %@" = "Cao nhất %@";
+"Hottest point" = "Điểm nóng nhất";
+"Highest since launch" = "Cao nhất từ lúc mở app";
+"SoC average" = "Trung bình cả chip";
+"very hot" = "rất nóng";
+"hot" = "nóng";
+"Asleep, or not readable on this Mac" = "Đang nghỉ, hoặc máy này không cho đọc";
+"Asleep. Last reading shown. " = "Đang nghỉ, đây là số đo gần nhất. ";
+"The bar is full at %@, the limit for this part." = "Thanh đầy khi đạt %@, mức tối đa của bộ phận này.";
+"Temperature by component" = "Nhiệt độ từng bộ phận";
+
+/* Power */
+"System power" = "Điện máy đang dùng";
+"Power" = "Điện";
+"No battery" = "Không có pin";
+"On battery" = "Đang dùng pin";
+"Charging" = "Đang sạc";
+"Charger only" = "Dùng điện từ sạc";
+"Charger + battery" = "Sạc + pin";
+"The battery alone powers the Mac." = "Máy đang chạy hoàn toàn bằng pin.";
+"The charger powers the Mac and fills the battery." = "Bộ sạc vừa nuôi máy vừa sạc pin.";
+"The charger powers the Mac directly. The battery is idle, which spares it." = "Máy chạy thẳng bằng điện từ bộ sạc. Pin được nghỉ nên bền hơn.";
+"The Mac needs more than the charger gives, so the battery helps out." = "Máy cần nhiều điện hơn bộ sạc cấp được, nên pin hỗ trợ thêm.";
+"From battery" = "Lấy từ pin";
+"From charger, battery taking %@" = "Từ bộ sạc, đang sạc pin %@";
+"Straight from charger, battery idle" = "Thẳng từ bộ sạc, pin nghỉ";
+"From charger, plus %@ from battery" = "Từ bộ sạc, thêm %@ từ pin";
+
+/* Load */
+"CPU load" = "Mức dùng CPU";
+"Load average %.1f  %.1f  %.1f" = "Tải trung bình %.1f  %.1f  %.1f";
+"Load per core" = "Mức dùng từng nhân CPU";
+"Green: efficient cores. Blue: fast cores. Yellow above 50%, orange above 80%, red above 95%." = "Xanh lá: nhân tiết kiệm điện. Xanh dương: nhân hiệu năng cao. Trên 50% thành vàng, trên 80% thành cam, trên 95% thành đỏ.";
+"Temperature" = "Nhiệt độ";
+"Memory" = "RAM";
+"Pressure normal" = "Còn thoải mái";
+"Pressure high" = "Sắp thiếu RAM";
+"Pressure critical" = "Thiếu RAM";
+"%@ of %@" = "%@ / %@";
+"Apps" = "Ứng dụng";
+"Wired" = "Hệ thống giữ";
+"Compressed" = "Đã nén lại";
+"Swap on disk" = "Tạm chuyển ra ổ đĩa";
+"Network" = "Mạng";
+"Down" = "Tải xuống";
+"Up" = "Tải lên";
+"Disk" = "Ổ đĩa";
+"%@ free of %@" = "Còn trống %@ / %@";
+"Read" = "Đọc";
+"Write" = "Ghi";
+"%d h %d min" = "%d giờ %d phút";
+"%d min" = "%d phút";
+
+/* Battery page */
+"No battery in this Mac" = "Máy này không có pin";
+"Reading the battery…" = "Đang đọc thông tin pin…";
+"Estimate" = "Ước tính";
+"Too early to tell" = "Chưa đủ dữ liệu";
+"An estimate needs a battery older than six months with some wear on it. If the date above is wrong, correct it." = "Pin cần dùng trên sáu tháng và đã chai một chút thì mới ước tính được. Nếu ngày ở trên chưa đúng, hãy sửa lại.";
+"Capacity left" = "Dung lượng còn lại";
+"%d of %d mAh" = "%d / %d mAh";
+"of its capacity when new" = "so với lúc pin còn mới";
+"Left" = "Còn lại";
+"Lost to charge cycles" = "Chai do sạc xả";
+"Lost to age and heat" = "Chai do thời gian và nhiệt";
+"macOS shows %@; the raw gauge reads %@. The three rarely agree, so the estimate uses all of them." = "macOS báo %@, cảm biến trong pin báo %@. Ba con số hiếm khi khớp nhau, nên phần ước tính dùng cả ba.";
+"no figure" = "không có số";
+"This battery" = "Thông tin pin";
+"Charge cycles" = "Số chu kỳ sạc";
+"%d of %d" = "%d / %d";
+"Temperature now" = "Nhiệt độ hiện tại";
+"Average temperature" = "Nhiệt độ trung bình";
+"Age" = "Tuổi pin";
+"%.1f years" = "%.1f năm";
+"Running on" = "Máy đang chạy bằng";
+"Charger, charging" = "Bộ sạc, pin đang sạc";
+"Charger, battery idle" = "Bộ sạc, pin nghỉ";
+"In use since" = "Dùng từ ngày";
+"Guessed from when this Mac was set up. Correct it if you know better." = "Ngày này đoán theo lúc cài đặt máy. Nếu bạn nhớ ngày đúng, hãy sửa lại.";
+"Change the date" = "Sửa ngày";
+"In use since %@. Change" = "Dùng từ ngày %@. Sửa";
+"When did you start using this battery?" = "Bạn bắt đầu dùng pin này từ khi nào?";
+"Month" = "Tháng";
+"Year" = "Năm";
+"Day" = "Ngày";
+"Where it is heading" = "Pin sẽ chai nhanh cỡ nào?";
+"estimate, not a measurement" = "ước tính, không phải số đo";
+"About %.0f%% lost over the next year" = "Một năm tới pin chai thêm khoảng %.0f%%";
+"Anywhere from %.0f to %.0f%%." = "Có thể từ %.0f đến %.0f%%.";
+"Already at or below 80%." = "Pin đã xuống tới 80% hoặc thấp hơn.";
+"80% is more than 10 years away." = "Hơn 10 năm nữa mới xuống 80%.";
+"80%% is likely around %@." = "Nhiều khả năng xuống 80%% vào khoảng tháng %@.";
+"already" = "đã tới mức này";
+"after %@" = "sau %@";
+"Projected battery capacity" = "Dung lượng pin dự kiến";
+"now" = "hiện tại";
+"in %d years" = "sau %d năm";
+"Likely %@" = "Khả năng cao %@";
+"%@ to %@" = "%@ đến %@";
+"If the battery averaged" = "Nếu pin trung bình ở";
+"Average battery temperature" = "Nhiệt độ pin trung bình";
+"Use measured average" = "Dùng số đo thật";
+"Charge cycles explain all of the loss so far, so temperature changes nothing here." = "Đến giờ pin chỉ chai do sạc xả, nên đổi nhiệt độ ở đây không ảnh hưởng gì.";
+"80%%: Apple's design target at %d cycles" = "80%%: mức Apple thiết kế sau %d chu kỳ sạc";
+"Capacity by year" = "Dung lượng theo từng năm";
+"Best" = "Tốt nhất";
+"Likely" = "Khả năng cao";
+"Worst" = "Xấu nhất";
+"Reaches 80%" = "Xuống còn 80%";
+"What this means" = "Điều này nghĩa là gì?";
+"Heat is the lever. At %@ instead of %@, the next year would cost about %.1f%% rather than %.1f%%." = "Giữ pin mát là cách hiệu quả nhất. Nếu pin ở %@ thay vì %@, năm tới chỉ chai khoảng %.1f%% thay vì %.1f%%.";
+"%d cycles explain about %.1f of the %.1f points lost." = "%d chu kỳ sạc làm pin chai khoảng %.1f%% trong tổng số %.1f%% đã mất.";
+"Age and heat did the rest." = "Phần còn lại là do thời gian và nhiệt.";
+"Measured over %.0f days: %.1f%% lost per year." = "Đo thật trong %.0f ngày: mỗi năm chai %.1f%%.";
+"Measured over %.0f days: no measurable loss." = "Đo thật trong %.0f ngày: chưa thấy pin chai thêm.";
+"A measured trend appears after 60 days of readings. So far: %.0f." = "Cần 60 ngày ghi số liệu để biết tốc độ chai đo thật. Hiện có: %.0f ngày.";
+
+/* Processes page */
+"Busiest processes" = "Ứng dụng chạy nặng nhất";
+"100% is one core" = "100% là dùng trọn một nhân CPU";
+"A process using two cores fully shows 200%" = "Dùng trọn hai nhân thì hiện 200%";
+"Filter by name" = "Tìm theo tên";
+"Clear filter" = "Xóa nội dung tìm";
+"Sort by" = "Sắp xếp theo";
+"Reading processes…" = "Đang đọc danh sách…";
+"Nothing matches “%@”" = "Không tìm thấy “%@”";
+
+/* Floating window and menu bar */
+"Hide Floating Window" = "Ẩn cửa sổ nổi";
+"Show Floating Window" = "Hiện cửa sổ nổi";
+"MacVitals floating window" = "Cửa sổ nổi của MacVitals";
+"CPU temperature" = "Nhiệt độ CPU";
+"Shrink" = "Thu gọn";
+"Expand" = "Mở rộng";
+"Open MacVitals" = "Mở MacVitals";
+"Close" = "Đóng";
+"Hide floating" = "Ẩn cửa sổ nổi";
+"Float" = "Cửa sổ nổi";
+"A small window that stays above other apps" = "Cửa sổ nhỏ, luôn nằm trên các ứng dụng khác";
+"Quit" = "Thoát";
+
+/* Settings */
+"Language" = "Ngôn ngữ";
+"Same as macOS" = "Theo macOS";
+"Temperature unit" = "Đơn vị nhiệt độ";
+"Celsius (°C)" = "Độ C (°C)";
+"Fahrenheit (°F)" = "Độ F (°F)";
+"Appearance" = "Giao diện";
+"Light" = "Sáng";
+"Dark" = "Tối";
+"Menu bar shows" = "Thanh menu hiển thị";
+"Temperature and CPU" = "Nhiệt độ và CPU";
+"Icon only" = "Chỉ biểu tượng";
+"Update every" = "Cập nhật mỗi";
+"1 second" = "1 giây";
+"2 seconds" = "2 giây";
+"5 seconds" = "5 giây";
+"With only the menu bar showing, MacVitals updates every 5 seconds and measures just what is shown there." = "Khi chỉ còn biểu tượng trên thanh menu, MacVitals cập nhật mỗi 5 giây và chỉ đo những gì đang hiện ở đó, để đỡ tốn máy.";
+"Floating window opacity" = "Độ đậm của cửa sổ nổi";
+"Notify me about heat" = "Báo cho tôi khi máy nóng";
+"When the CPU or the battery stays above its limit for 10 seconds" = "Khi CPU hoặc pin vượt ngưỡng liên tục 10 giây";
+"CPU limit" = "Ngưỡng CPU";
+"Battery limit" = "Ngưỡng pin";
+"Back to %@" = "Về lại %@";
+"Reset %@" = "Đặt lại %@";
+"macOS is not showing notifications from MacVitals." = "macOS đang chặn thông báo của MacVitals.";
+"Open System Settings" = "Mở Cài đặt hệ thống";
+"Open at login" = "Tự mở khi đăng nhập";
+"macOS refused: %@" = "macOS từ chối: %@";
+"Leave it running and it records battery readings every 30 minutes, which improves the wear estimate. They stay on this Mac." = "Cứ để app chạy, nó sẽ ghi số liệu pin mỗi 30 phút để ước tính độ chai chính xác hơn. Số liệu chỉ nằm trên máy này.";
+
+/* Heat alerts */
+"The CPU is at %@" = "CPU đang nóng %@";
+"%@ is using the most CPU right now." = "%@ đang dùng CPU nhiều nhất.";
+"Close what you do not need, or give the Mac some air." = "Hãy đóng bớt ứng dụng không cần, hoặc để máy ở chỗ thoáng hơn.";
+"The battery is at %@" = "Pin đang nóng %@";
+"Heat wears it out faster. Unplug the charger until it cools down." = "Nóng làm pin nhanh chai. Hãy rút sạc cho tới khi pin nguội bớt.";
+"Heat wears it out faster. Move the Mac somewhere cooler and close heavy apps." = "Nóng làm pin nhanh chai. Hãy để máy ở chỗ mát hơn và đóng bớt ứng dụng nặng.";

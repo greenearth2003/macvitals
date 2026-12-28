@@ -8,6 +8,7 @@ APP     := $(B)/MacVitals.app
 CORE    := $(B)/vitals.o $(B)/battery.o
 HEADERS := $(wildcard Sources/Core/*.h)
 SWIFT   := $(wildcard Sources/App/*.swift Sources/App/*/*.swift)
+WORDS   := Resources/vi.lproj/Localizable.strings
 BRIDGE  := Sources/App/Bridging-Header.h
 LIBS    := -framework IOKit -framework CoreFoundation
 
@@ -43,18 +44,20 @@ $(B)/app.bin: $(SWIFT) $(CORE) $(HEADERS) $(BRIDGE) $(OVERLAY)
 
 NOTICES := LICENSE THIRD_PARTY_NOTICES.md
 
-$(APP)/Contents/_CodeSignature: $(B)/app.bin Resources/Info.plist Resources/AppIcon.icns $(NOTICES)
+$(APP)/Contents/_CodeSignature: $(B)/app.bin Resources/Info.plist Resources/AppIcon.icns $(WORDS) $(NOTICES)
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
 	cp $(B)/app.bin $(APP)/Contents/MacOS/MacVitals
 	cp Resources/Info.plist $(APP)/Contents/
 	cp Resources/AppIcon.icns $(NOTICES) $(APP)/Contents/Resources/
+	cp -R Resources/vi.lproj $(APP)/Contents/Resources/
 	# An ad-hoc signature identifies an app by the hash of one build. A fixed identity stays the same across updates.
 	codesign --force --sign - --requirements '=designated => identifier "io.github.greenearth2003.macvitals"' $(APP)
 	@touch $@
 
-test: $(B)/battery_test $(B)/heat_alarm_test
+test: $(B)/battery_test $(B)/heat_alarm_test $(B)/translation_test
 	$(B)/battery_test
 	$(B)/heat_alarm_test
+	$(B)/translation_test Sources/App $(WORDS)
 
 $(B)/battery_test: Tests/battery_test.c Sources/Core/battery.c $(B)/vitals.o $(HEADERS)
 	$(CC) $(CFLAGS) -mmacosx-version-min=$(MACOS) -ISources/Core $< $(B)/vitals.o -o $@ $(LIBS) -Wl,-weak-lIOReport
@@ -62,6 +65,10 @@ $(B)/battery_test: Tests/battery_test.c Sources/Core/battery.c $(B)/vitals.o $(H
 $(B)/heat_alarm_test: Tests/heat_alarm_test.swift Sources/App/Model/HeatAlarm.swift $(OVERLAY)
 	@mkdir -p $(B)
 	swiftc -parse-as-library -target arm64-apple-macos$(MACOS) $(VFS) $(filter %.swift,$^) -o $@
+
+$(B)/translation_test: Tests/translation_test.swift $(OVERLAY)
+	@mkdir -p $(B)
+	swiftc -parse-as-library -target arm64-apple-macos$(MACOS) $(VFS) $< -o $@
 
 install: all
 	mkdir -p "$(PREFIX)/bin" "$(APPDIR)"

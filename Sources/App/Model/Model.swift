@@ -51,6 +51,13 @@ final class Model: ObservableObject {
     enum Section: String, CaseIterable, Identifiable {
         case overview = "Overview", battery = "Battery", processes = "Processes"
         var id: Self { self }
+        var title: String {
+            switch self {
+            case .overview: tr("Overview")
+            case .battery: tr("Battery")
+            case .processes: tr("Processes")
+            }
+        }
         var icon: String {
             switch self {
             case .overview: "gauge.with.dots.needle.50percent"

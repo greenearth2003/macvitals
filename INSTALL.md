@@ -58,7 +58,7 @@ open ~/Applications/MacVitals.app
 
 - `command -v macvitals` finds nothing? Offer to add `~/.local/bin` to the path, and do it only if the user agrees: `echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zprofile`
 - Ask when the user started using this battery (usually when they bought the Mac). The wear estimate depends on it, and otherwise guesses from the age of the user account. Save it with `~/.local/bin/macvitals --battery --since YYYY-MM`.
-- Tell the user: the app also lives in the menu bar and stays there when its window is closed; the picture-in-picture button at the top right opens a floating window; Settings has "Open at login" and the temperature limits for heat alerts. On first launch macOS asks whether MacVitals may send notifications; the user has to answer that themselves.
+- Tell the user: the app also lives in the menu bar and stays there when its window is closed; the picture-in-picture button at the top right opens a floating window; the VI/EN button next to it switches between Vietnamese and English; Settings has "Open at login", °C or °F, and the temperature limits for heat alerts. On first launch macOS asks whether MacVitals may send notifications; the user has to answer that themselves.
 
 ## If something goes wrong
 

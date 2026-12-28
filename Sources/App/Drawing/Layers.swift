@@ -242,8 +242,8 @@ struct Degrees: View {
     var decimals = 1
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: size * 0.14) {
-            Ticker(value.map { String(format: "%.*f", decimals, $0) } ?? "–", size: size)
-            if value != nil { Text(verbatim: "°C").font(.system(size: max(11, size * 0.52), weight: .medium, design: .rounded)).foregroundStyle(Color.ink2) }
+            Ticker(value.map { fmt("%.*f", decimals, TemperatureUnit.current.from(celsius: $0)) } ?? "–", size: size)
+            if value != nil { Text(verbatim: TemperatureUnit.current.symbol).font(.system(size: max(11, size * 0.52), weight: .medium, design: .rounded)).foregroundStyle(Color.ink2) }
         }
         .fixedSize()
         .accessibilityElement().accessibilityLabel(Format.temp1(value))
@@ -307,7 +307,7 @@ private struct DigitLayers: NSViewRepresentable {
 
     private func draw(_ view: Digits, was old: String) {
         let font = font, new = Array(text.reversed()).map(String.init), before = Array(old.reversed()).map(String.init)
-        let number = { (s: String) in Double(s.filter { $0.isNumber || $0 == "." }) ?? 0 }
+        let number = { (s: String) in Double(s.filter { $0.isNumber || $0 == "." || $0 == "," }.replacingOccurrences(of: ",", with: ".")) ?? 0 }
         let rising = number(text) >= number(old)
         view.update(0) {
             view.fit(&view.cells, to: new.count) {

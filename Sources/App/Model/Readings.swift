@@ -41,18 +41,18 @@ enum PowerSource: Int32 {
     }
     var short: String {
         switch self {
-        case .battery: "On battery"
-        case .charging: "Charging"
-        case .charger: "Charger only"
-        case .both: "Charger + battery"
+        case .battery: tr("On battery")
+        case .charging: tr("Charging")
+        case .charger: tr("Charger only")
+        case .both: tr("Charger + battery")
         }
     }
     var explanation: String {
         switch self {
-        case .battery: "The battery alone powers the Mac."
-        case .charging: "The charger powers the Mac and fills the battery."
-        case .charger: "The charger powers the Mac directly. The battery is idle, which spares it."
-        case .both: "The Mac needs more than the charger gives, so the battery helps out."
+        case .battery: tr("The battery alone powers the Mac.")
+        case .charging: tr("The charger powers the Mac and fills the battery.")
+        case .charger: tr("The charger powers the Mac directly. The battery is idle, which spares it.")
+        case .both: tr("The Mac needs more than the charger gives, so the battery helps out.")
         }
     }
 }

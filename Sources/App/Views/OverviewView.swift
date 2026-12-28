@@ -24,12 +24,12 @@ struct OverviewView: View {
     // MARK: tiles
 
     private var cpuTile: some View {
-        let clocks = [(s.slowName, s.slowGHz), (s.fastName, s.fastGHz)].compactMap { n, g in g.map { String(format: "%@ %.1f", String(n.prefix(1)), $0) } }
+        let clocks = [(s.slowName, s.slowGHz), (s.fastName, s.fastGHz)].compactMap { n, g in g.map { fmt("%@ %.1f", String(n.prefix(1)), $0) } }
         return RingTile(title: "CPU", icon: "cpu", value: s.ready ? s.cpu : nil, detail: clocks.isEmpty ? " " : clocks.joined(separator: " · ") + " GHz")
     }
     private var memoryTile: some View {
-        RingTile(title: "Memory", icon: "memorychip", value: s.ready ? s.memFraction : nil,
-                 detail: s.memPressure >= 4 ? "Pressure critical" : s.memPressure == 2 ? "Pressure high" : "Pressure normal",
+        RingTile(title: tr("Memory"), icon: "memorychip", value: s.ready ? s.memFraction : nil,
+                 detail: s.memPressure >= 4 ? tr("Pressure critical") : s.memPressure == 2 ? tr("Pressure high") : tr("Pressure normal"),
                  alert: s.memPressure >= 4 ? .hot : s.memPressure == 2 ? .warm : .normal)
     }
     private var gpuTile: some View {
@@ -37,42 +37,42 @@ struct OverviewView: View {
     }
     private var batteryTile: some View {
         let low = (s.batteryPercent ?? 100) < 20 && s.source == .battery
-        let state = s.source?.short ?? "No battery"
-        return RingTile(title: "Battery", icon: s.source?.icon ?? "powerplug.fill", value: s.batteryPercent.map { Double($0) / 100 },
+        let state = s.source?.short ?? tr("No battery")
+        return RingTile(title: tr("Battery"), icon: s.source?.icon ?? "powerplug.fill", value: s.batteryPercent.map { Double($0) / 100 },
                         detail: [state, s.batteryMinutes.map(Format.duration)].compactMap { $0 }.joined(separator: " · "), alert: low ? .hot : .normal)
     }
     private var power: some View {
-        Card(title: "System power", trailing: {
+        Card(title: tr("System power"), trailing: {
             if let source = s.source {
                 Label(flow(source), systemImage: source.icon).monospacedDigit().help(source.explanation).padding(.trailing, 8)
             }
             Live(Format.watts(s.systemWatts)).font(.system(size: 15, weight: .semibold, design: .rounded)).foregroundStyle(Color.ink)
         }) {
-            LiveChart(label: "System power", traces: [Trace(id: "Power", color: .blue1, values: feed.history.power)], tick: s.tick, floor: 8) { String(format: "%.0f W", $0) }
+            LiveChart(label: tr("System power"), traces: [Trace(id: tr("Power"), color: .blue1, values: feed.history.power)], tick: s.tick, floor: 8) { fmt("%.0f W", $0) }
         }
     }
 
     /// Who delivers the power, with watts where they add something.
     private func flow(_ source: PowerSource) -> String {
-        let battery = String(format: "%.1f W", abs(s.batteryWatts))
+        let battery = fmt("%.1f W", abs(s.batteryWatts))
         return switch source {
-        case .battery: "From battery"
-        case .charging: "From charger, battery taking \(battery)"
-        case .charger: "Straight from charger, battery idle"
-        case .both: "From charger, plus \(battery) from battery"
+        case .battery: tr("From battery")
+        case .charging: tr("From charger, battery taking %@", battery)
+        case .charger: tr("Straight from charger, battery idle")
+        case .both: tr("From charger, plus %@ from battery", battery)
         }
     }
 
     // MARK: heat
 
     private var heat: some View {
-        Card(title: "Heat", trailing: { ThermalBadge(level: s.thermal) }) {
+        Card(title: tr("Heat"), trailing: { ThermalBadge(level: s.thermal) }) {
             HeatMap(snapshot: s)
             HStack(spacing: 0) {
                 let hot = s.sensor(T_HOT)
-                stat("Hottest point", hot?.now, level: hot?.level ?? .normal)
-                stat("Highest since launch", hot?.max)
-                stat("SoC average", s.sensor(T_SOC)?.now)
+                stat(tr("Hottest point"), hot?.now, level: hot?.level ?? .normal)
+                stat(tr("Highest since launch"), hot?.max)
+                stat(tr("SoC average"), s.sensor(T_SOC)?.now)
             }
         }
         .frame(maxWidth: .infinity)
@@ -93,26 +93,26 @@ struct OverviewView: View {
     // MARK: charts
 
     private var cpu: some View {
-        Card(title: "CPU load", trailing: { Text(String(format: "Load average %.1f  %.1f  %.1f", s.load[0], s.load[1], s.load[2])).monospacedDigit() }) {
-            LiveChart(label: "CPU load", traces: [Trace(id: "CPU", color: .blue1, values: feed.history.cpu)], tick: s.tick, top: 1, format: Format.percent)
+        Card(title: tr("CPU load"), trailing: { Text(tr("Load average %.1f  %.1f  %.1f", s.load[0], s.load[1], s.load[2])).monospacedDigit() }) {
+            LiveChart(label: tr("CPU load"), traces: [Trace(id: "CPU", color: .blue1, values: feed.history.cpu)], tick: s.tick, top: 1, format: Format.percent)
             CoreBars(cores: s.cores, names: s.coreNames, slow: s.slowCores).frame(height: 62)
         }
     }
     private var temperature: some View {
-        Card("Temperature") {
-            Legend(items: [("CPU", .orange2, Format.temp1(feed.history.cpuTemp.last)), ("Battery", .aqua3, Format.temp1(feed.history.batteryTemp.last))])
-            LiveChart(label: "Temperature", traces: [Trace(id: "CPU", color: .orange2, values: feed.history.cpuTemp), Trace(id: "Battery", color: .aqua3, values: feed.history.batteryTemp)],
-                      tick: s.tick, top: 120) { String(format: "%.0f °C", $0) }
+        Card(tr("Temperature")) {
+            Legend(items: [("CPU", .orange2, Format.temp1(feed.history.cpuTemp.last)), (tr("Battery"), .aqua3, Format.temp1(feed.history.batteryTemp.last))])
+            LiveChart(label: tr("Temperature"), traces: [Trace(id: "CPU", color: .orange2, values: feed.history.cpuTemp), Trace(id: tr("Battery"), color: .aqua3, values: feed.history.batteryTemp)],
+                      tick: s.tick, top: 120) { Format.temp0($0) }
         }
     }
     private var memory: some View {
-        let parts: [(String, Color, Double)] = [("Apps", .blue1, s.memApp), ("Wired", .orange2, s.memWired), ("Compressed", .aqua3, s.memCompressed)]
-        return Card(title: "Memory", trailing: { Text("\(Format.bytes(s.memUsed)) of \(Format.bytes(s.memTotal))").monospacedDigit() }) {
+        let parts: [(String, Color, Double)] = [(tr("Apps"), .blue1, s.memApp), (tr("Wired"), .orange2, s.memWired), (tr("Compressed"), .aqua3, s.memCompressed)]
+        return Card(title: tr("Memory"), trailing: { Text(tr("%@ of %@", Format.bytes(s.memUsed), Format.bytes(s.memTotal))).monospacedDigit() }) {
             BlockLayers(blocks: segments(parts.map { ($0.2 / s.memTotal, $0.1) })).clipShape(.rect(cornerRadius: 5))
             .frame(height: 16)
             VStack(spacing: 5) {
                 ForEach(parts, id: \.0) { row($0.0, Format.bytes($0.2), $0.1) }
-                row("Swap on disk", Format.bytes(s.swap), nil)
+                row(tr("Swap on disk"), Format.bytes(s.swap), nil)
             }
         }
     }
@@ -134,16 +134,16 @@ struct OverviewView: View {
         .font(.system(size: 12))
     }
     private var network: some View {
-        Card("Network") {
-            Legend(items: [("Down", .blue1, Format.rate(s.netIn)), ("Up", .orange2, Format.rate(s.netOut))])
-            LiveChart(label: "Network", traces: [Trace(id: "Down", color: .blue1, values: feed.history.netIn), Trace(id: "Up", color: .orange2, values: feed.history.netOut)],
+        Card(tr("Network")) {
+            Legend(items: [(tr("Down"), .blue1, Format.rate(s.netIn)), (tr("Up"), .orange2, Format.rate(s.netOut))])
+            LiveChart(label: tr("Network"), traces: [Trace(id: tr("Down"), color: .blue1, values: feed.history.netIn), Trace(id: tr("Up"), color: .orange2, values: feed.history.netOut)],
                       tick: s.tick, floor: 65536, format: Format.rate)
         }
     }
     private var disk: some View {
-        Card(title: "Disk", trailing: { Text("\(Format.bytes(s.diskFree, unit: 1000)) free of \(Format.bytes(s.diskTotal, unit: 1000))").monospacedDigit() }) {
-            Legend(items: [("Read", .blue1, Format.rate(s.diskRead)), ("Write", .orange2, Format.rate(s.diskWrite))])
-            LiveChart(label: "Disk", traces: [Trace(id: "Read", color: .blue1, values: feed.history.diskRead), Trace(id: "Write", color: .orange2, values: feed.history.diskWrite)],
+        Card(title: tr("Disk"), trailing: { Text(tr("%@ free of %@", Format.bytes(s.diskFree, unit: 1000), Format.bytes(s.diskTotal, unit: 1000))).monospacedDigit() }) {
+            Legend(items: [(tr("Read"), .blue1, Format.rate(s.diskRead)), (tr("Write"), .orange2, Format.rate(s.diskWrite))])
+            LiveChart(label: tr("Disk"), traces: [Trace(id: tr("Read"), color: .blue1, values: feed.history.diskRead), Trace(id: tr("Write"), color: .orange2, values: feed.history.diskWrite)],
                       tick: s.tick, floor: 65536, format: Format.rate)
         }
     }
@@ -156,7 +156,7 @@ struct LevelIcon: View {
             Image(systemName: level == .hot ? "flame.fill" : "exclamationmark.triangle.fill")
                 .font(.system(size: 10)).foregroundStyle(level == .hot ? Color.critical : .warning)
                 .transition(.scale.combined(with: .opacity))
-                .accessibilityLabel(level == .hot ? "very hot" : "hot")
+                .accessibilityLabel(level == .hot ? tr("very hot") : tr("hot"))
         }
     }
 }
@@ -165,10 +165,10 @@ struct ThermalBadge: View {
     let level: Int
     var body: some View {
         let (word, icon, color): (String, String, Color) = switch level {
-        case 0: ("Not throttling", "checkmark.circle.fill", .good)
-        case 1: ("Slightly throttled", "exclamationmark.triangle.fill", .warning)
-        case 2...: ("Throttling", "flame.fill", .critical)
-        default: ("Unknown", "questionmark.circle", .ink2)
+        case 0: (tr("Not throttling"), "checkmark.circle.fill", .good)
+        case 1: (tr("Slightly throttled"), "exclamationmark.triangle.fill", .warning)
+        case 2...: (tr("Throttling"), "flame.fill", .critical)
+        default: (tr("Unknown"), "questionmark.circle", .ink2)
         }
         Label { Text(word).foregroundStyle(Color.ink2) } icon: { Image(systemName: icon).foregroundStyle(color) }
             .font(.system(size: 12, weight: .medium))
@@ -208,8 +208,8 @@ struct CoreBars: View {
             }
         }
         .accessibilityElement()
-        .help("Green: efficient cores. Blue: fast cores. Yellow above 50%, orange above 80%, red above 95%.")
-        .accessibilityLabel("Load per core")
+        .help(tr("Green: efficient cores. Blue: fast cores. Yellow above 50%, orange above 80%, red above 95%."))
+        .accessibilityLabel(tr("Load per core"))
         .accessibilityValue(zip(names, cores).map { "\($0) \(Format.percent($1))" }.joined(separator: ", "))
     }
 }
@@ -220,7 +220,7 @@ struct HeatMap: View {
     let snapshot: Snapshot
 
     var body: some View {
-        let chips = [("CPU " + snapshot.slowName.lowercased(), T_ECPU), ("CPU " + snapshot.fastName.lowercased(), T_PCPU), ("GPU", T_GPU), ("SSD", T_SSD)]
+        let chips = [(coreKind(snapshot.slowName), T_ECPU), (coreKind(snapshot.fastName), T_PCPU), ("GPU", T_GPU), ("SSD", T_SSD)]
         VStack(spacing: 8) {
             HStack(spacing: 8) {
                 ForEach(chips, id: \.0) { name, id in chip(name, snapshot.sensor(id)) }
@@ -228,8 +228,18 @@ struct HeatMap: View {
             battery(snapshot.sensor(T_BATT)).frame(height: 88)
         }
         .accessibilityElement()
-        .accessibilityLabel("Temperature by component")
-        .accessibilityValue((chips.map { ($0.0, snapshot.sensor($0.1)) } + [("Battery", snapshot.sensor(T_BATT))]).map { "\($0) \(Format.temp($1?.now))" }.joined(separator: ", "))
+        .accessibilityLabel(tr("Temperature by component"))
+        .accessibilityValue((chips.map { ($0.0, snapshot.sensor($0.1)) } + [(tr("Battery"), snapshot.sensor(T_BATT))]).map { "\($0) \(Format.temp($1?.now))" }.joined(separator: ", "))
+    }
+
+    /// `name` is what macOS calls this kind of core.
+    private func coreKind(_ name: String) -> String {
+        switch name {
+        case "Efficiency": tr("CPU efficiency")
+        case "Performance": tr("CPU performance")
+        case "Super": tr("CPU super")
+        default: "CPU " + name.lowercased()
+        }
     }
 
     private func chip(_ name: String, _ r: SensorReading?) -> some View {
@@ -254,7 +264,7 @@ struct HeatMap: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Battery").font(.system(size: 11, weight: .medium)).foregroundStyle(Color.ink2)
+                        Text(tr("Battery")).font(.system(size: 11, weight: .medium)).foregroundStyle(Color.ink2)
                         Degrees(value: r?.now, size: 30)
                     }
                     Spacer()
@@ -262,9 +272,9 @@ struct HeatMap: View {
                         VStack(alignment: .trailing, spacing: 3) {
                             HStack(spacing: 4) {
                                 if r.level == .normal { Image(systemName: "checkmark.circle.fill").font(.system(size: 11)).foregroundStyle(Color.good) } else { LevelIcon(level: r.level) }
-                                Text(r.level == .hot ? "Too hot" : r.level == .warm ? "Warm, ages faster" : "Normal").font(.system(size: 12, weight: .medium)).foregroundStyle(Color.ink)
+                                Text(r.level == .hot ? tr("Too hot") : r.level == .warm ? tr("Warm, ages faster") : tr("Normal")).font(.system(size: 12, weight: .medium)).foregroundStyle(Color.ink)
                             }
-                            Live("Highest \(Format.temp1(r.max))").font(.system(size: 11)).foregroundStyle(Color.ink2)
+                            Live(tr("Highest %@", Format.temp1(r.max))).font(.system(size: 11)).foregroundStyle(Color.ink2)
                         }
                     }
                 }
@@ -288,7 +298,7 @@ struct HeatMap: View {
         }
     }
     private func note(_ r: SensorReading?) -> String {
-        guard let r, r.now != nil else { return "Asleep, or not readable on this Mac" }
-        return (r.stale ? "Asleep. Last reading shown. " : "") + String(format: "The bar is full at %.0f °C, the limit for this part.", r.crit)
+        guard let r, r.now != nil else { return tr("Asleep, or not readable on this Mac") }
+        return (r.stale ? tr("Asleep. Last reading shown. ") : "") + tr("The bar is full at %@, the limit for this part.", Format.temp0(r.crit))
     }
 }

@@ -16,24 +16,24 @@ struct ProcessesView: View {
 
     var body: some View {
         let rows = rows
-        Card(title: "Busiest processes", trailing: { Text(verbatim: "100% is one core").help("A process using two cores fully shows 200%") }) {
+        Card(title: tr("Busiest processes"), trailing: { Text(tr("100% is one core")).help(tr("A process using two cores fully shows 200%")) }) {
             HStack(spacing: 12) {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").foregroundStyle(Color.ink2)
-                    TextField("Filter by name", text: $query).textFieldStyle(.plain)
+                    TextField(tr("Filter by name"), text: $query).textFieldStyle(.plain)
                     if !query.isEmpty {
-                        Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.ink2) }.buttonStyle(.plain).help("Clear filter")
+                        Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.ink2) }.buttonStyle(.plain).help(tr("Clear filter"))
                     }
                 }
                 .padding(.horizontal, 10).padding(.vertical, 6)
                 .background(Color.track.opacity(0.7), in: .capsule)
                 .frame(maxWidth: 280)
                 Spacer()
-                Picker("Sort by", selection: $byMemory) { Text("CPU").tag(false); Text("Memory").tag(true) }
+                Picker(tr("Sort by"), selection: $byMemory) { Text("CPU").tag(false); Text(tr("Memory")).tag(true) }
                     .pickerStyle(.segmented).frame(width: 220)
             }
             if rows.isEmpty {
-                ContentUnavailableView(feed.now.processes.isEmpty ? "Reading processes…" : "Nothing matches “\(query)”", systemImage: "magnifyingglass").frame(maxWidth: .infinity, minHeight: 300)
+                ContentUnavailableView(feed.now.processes.isEmpty ? tr("Reading processes…") : tr("Nothing matches “%@”", query), systemImage: "magnifyingglass").frame(maxWidth: .infinity, minHeight: 300)
             } else {
                 let peak = max(byMemory ? rows[0].memory : max(rows[0].cpu, 100), 1)
                 LazyVStack(spacing: 2) {
@@ -65,7 +65,7 @@ struct ProcessesView: View {
                 Text(verbatim: "\(process.id)").font(.system(size: 11)).monospacedDigit().foregroundStyle(Color.ink2).opacity(hovering ? 1 : 0)
                 Spacer(minLength: 12)
                 Meter(value: share).frame(width: 140)
-                Live(String(format: "%.1f%%", process.cpu)).fontWeight(byMemory ? .regular : .semibold).frame(width: 64, alignment: .trailing)
+                Live(fmt("%.1f%%", process.cpu)).fontWeight(byMemory ? .regular : .semibold).frame(width: 64, alignment: .trailing)
                 Live(Format.bytes(process.memory)).fontWeight(byMemory ? .semibold : .regular).frame(width: 70, alignment: .trailing)
             }
             .font(.system(size: 13)).foregroundStyle(Color.ink)

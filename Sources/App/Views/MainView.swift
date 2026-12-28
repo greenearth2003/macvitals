@@ -28,7 +28,7 @@ struct MainView: View {
                 }
                 .id(model.section)
             } else {
-                ContentUnavailableView("This Mac is not supported", systemImage: "cpu", description: Text("MacVitals needs Apple Silicon.")).frame(maxHeight: .infinity)
+                ContentUnavailableView(tr("This Mac is not supported"), systemImage: "cpu", description: Text(tr("MacVitals needs Apple Silicon."))).frame(maxHeight: .infinity)
             }
         }
         .ignoresSafeArea(edges: .top)
@@ -40,7 +40,7 @@ struct MainView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(model.chip).font(.system(size: 15, weight: .semibold))
                 if feed.now.ready {
-                    Text("Up \(Format.duration(Int(Date().timeIntervalSince(feed.now.boot) / 60)))").font(.system(size: 11)).monospacedDigit().foregroundStyle(Color.ink2)
+                    Text(tr("Up %@", Format.duration(Int(Date().timeIntervalSince(feed.now.boot) / 60)))).font(.system(size: 11)).monospacedDigit().foregroundStyle(Color.ink2)
                 }
             }
             .padding(.leading, 64)   // beside the window buttons
@@ -51,19 +51,28 @@ struct MainView: View {
             HStack(spacing: 14) {
                 if warn, alerts.blocked {
                     Button { HeatAlerts.openSystemSettings() } label: { Image(systemName: "bell.slash").font(.system(size: 14)).foregroundStyle(Color.critical) }
-                        .help("macOS blocks heat alerts from MacVitals. Click, then allow notifications.")
-                        .accessibilityLabel("Heat alerts are blocked. Open System Settings")
+                        .help(tr("macOS blocks heat alerts from MacVitals. Click, then allow notifications."))
+                        .accessibilityLabel(tr("Heat alerts are blocked. Open System Settings"))
                 }
                 Button { floating.toggle() } label: { Image(systemName: floating.shown ? "pip.fill" : "pip").font(.system(size: 14)) }
-                    .help(floating.shown ? "Hide the floating window (⇧⌘F)" : "Keep the key numbers in a small window above other apps (⇧⌘F)")
-                    .accessibilityLabel("Floating window")
+                    .help(floating.shown ? tr("Hide the floating window (⇧⌘F)") : tr("Keep the key numbers in a small window above other apps (⇧⌘F)"))
+                    .accessibilityLabel(tr("Floating window"))
+                Button {
+                    Language.other.apply()
+                    model.updateMenuTitle()
+                } label: {
+                    Text(verbatim: Language.other.badge).font(.system(size: 10, weight: .bold, design: .rounded))
+                        .frame(width: 23, height: 16)
+                        .overlay(RoundedRectangle(cornerRadius: 4.5, style: .continuous).strokeBorder(lineWidth: 1.3))
+                }
+                .help(Language.other.invitation).accessibilityLabel(Language.other.invitation)
                 Button {
                     look = scheme == .dark ? .light : .dark
                     look.apply()
                 } label: { Image(systemName: scheme == .dark ? "sun.max" : "moon").font(.system(size: 14)) }
-                    .help(scheme == .dark ? "Switch to light. Settings can follow macOS again." : "Switch to dark. Settings can follow macOS again.")
-                    .accessibilityLabel(scheme == .dark ? "Switch to light" : "Switch to dark")
-                SettingsLink { Image(systemName: "gearshape").font(.system(size: 14)) }.help("Settings").accessibilityLabel("Settings")
+                    .help(scheme == .dark ? tr("Switch to light. Settings can follow macOS again.") : tr("Switch to dark. Settings can follow macOS again."))
+                    .accessibilityLabel(scheme == .dark ? tr("Switch to light") : tr("Switch to dark"))
+                SettingsLink { Image(systemName: "gearshape").font(.system(size: 14)) }.help(tr("Settings")).accessibilityLabel(tr("Settings"))
             }
             .buttonStyle(.borderless)
             .frame(width: 230, alignment: .trailing)
@@ -86,7 +95,7 @@ struct SectionPicker: View {
                 Button {
                     withAnimation(still ? nil : .page) { selection = section }
                 } label: {
-                    Label(section.rawValue, systemImage: section.icon)
+                    Label(section.title, systemImage: section.icon)
                         .font(.system(size: 13, weight: chosen ? .semibold : .medium))
                         .foregroundStyle(chosen ? Color.ink : .ink2)
                         .padding(.horizontal, 14).padding(.vertical, 7)

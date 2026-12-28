@@ -56,12 +56,12 @@ final class HeatAlerts: NSObject, ObservableObject, UNUserNotificationCenterDele
         let now = Date(), cpuTemp = s.sensor(T_PCPU)?.now ?? s.sensor(T_SOC)?.now, batteryTemp = s.sensor(T_BATT)?.now
         if cpu.check(cpuTemp, limit: Self.cpuLimit.value, at: now), let cpuTemp {
             busiest { [weak self] name in
-                self?.send("cpu", String(format: "The CPU is at %.0f °C", cpuTemp), name.map { "\($0) is using the most CPU right now." } ?? "Close what you do not need, or give the Mac some air.")
+                self?.send("cpu", tr("The CPU is at %@", Format.temp0(cpuTemp)), name.map { tr("%@ is using the most CPU right now.", $0) } ?? tr("Close what you do not need, or give the Mac some air."))
             }
         }
         if battery.check(batteryTemp, limit: Self.batteryLimit.value, at: now), let batteryTemp {
-            send("battery", String(format: "The battery is at %.0f °C", batteryTemp),
-                 s.source == .charging ? "Heat wears it out faster. Unplug the charger until it cools down." : "Heat wears it out faster. Move the Mac somewhere cooler and close heavy apps.")
+            send("battery", tr("The battery is at %@", Format.temp0(batteryTemp)),
+                 s.source == .charging ? tr("Heat wears it out faster. Unplug the charger until it cools down.") : tr("Heat wears it out faster. Move the Mac somewhere cooler and close heavy apps."))
         }
     }
 

@@ -2,7 +2,7 @@
 
 # MacVitals
 
-Temperature in °C, CPU, GPU, memory, network, disk and power for Apple silicon Macs, plus an estimate of how fast the battery is wearing out. A native app and a terminal tool, both **without an administrator password**, so they also run on a Mac managed by your company.
+Temperature, CPU, GPU, memory, network, disk and power for Apple silicon Macs, plus an estimate of how fast the battery is wearing out. A native app and a terminal tool, both **without an administrator password**, so they also run on a Mac managed by your company.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
@@ -66,6 +66,7 @@ To update, repeat the install. To remove it, quit MacVitals and run `rm -r ~/App
 - **Processes**: the busiest ones, by CPU or memory, with a filter.
 - **Floating window**: the key numbers above your other apps, on every Space and over full-screen apps. Double-click to switch between the full and the compact size, drag it anywhere, press ⇧⌘F in MacVitals to show or hide it.
 - **Light and dark**: follows macOS, or switch with the sun and moon button at the top right.
+- **English and Vietnamese**, **°C and °F**: the VI/EN button at the top right changes the language, Settings has both.
 - **Menu bar**: temperature and CPU at a glance. It stays when you close the window. Settings can change what it shows and open MacVitals at login.
 
 <p>
@@ -88,6 +89,8 @@ Measured on a MacBook Air M4 with a 120 Hz display and the default 2 second inte
 Charts, rings and digits are animated by Core Animation, outside the app. The smaller the view, the less is measured: the compact window reads only temperature, CPU, memory and throttling, and with nothing but the menu bar showing, MacVitals updates every 5 seconds. A window you cannot see is not updated, and processes are listed only while a list is showing. Animations stop with Reduce Motion or Low Power Mode.
 
 ## The terminal tool
+
+It is in English and uses °C.
 
 ```sh
 macvitals             # live view: q quit, c/m sort by CPU/memory, +/- interval, p pause
@@ -120,7 +123,11 @@ The date the battery entered service matters a lot. MacVitals guesses it from wh
 
 ## Tiếng Việt
 
-MacVitals theo dõi nhiệt độ (°C), CPU, GPU, RAM, mạng, ổ đĩa, điện năng và ước tính tốc độ chai pin cho máy Mac dùng chip Apple. Không cần mật khẩu quản trị, nên chạy được cả trên máy do công ty quản lý.
+<img alt="Giao diện tiếng Việt" src="docs/images/overview-vi.png">
+
+MacVitals theo dõi nhiệt độ (°C hoặc °F), CPU, GPU, RAM, mạng, ổ đĩa, điện năng và ước tính tốc độ chai pin cho máy Mac dùng chip Apple. Không cần mật khẩu quản trị, nên chạy được cả trên máy do công ty quản lý.
+
+**Đổi sang tiếng Việt:** bấm nút **VI** ở góc trên bên phải cửa sổ. Trong Cài đặt có thể chọn ngôn ngữ, đơn vị °C hoặc °F và ngưỡng cảnh báo nhiệt.
 
 **Cài nhanh:** mở Terminal, dán khối lệnh ở mục [Quick: ready-made](#quick-ready-made). Lệnh sẽ tải bản mới nhất, kiểm tra, cài đặt rồi mở ứng dụng. Không nên tải file zip bằng trình duyệt, vì macOS sẽ chặn ứng dụng chưa được Apple công chứng.
 
@@ -128,9 +135,9 @@ MacVitals theo dõi nhiệt độ (°C), CPU, GPU, RAM, mạng, ổ đĩa, đi�
 
 Ứng dụng nằm trong `~/Applications`, công cụ dòng lệnh là `~/.local/bin/macvitals`. Nếu máy báo không tìm thấy lệnh `macvitals`, chạy lệnh `echo` ở mục [After installing](#after-installing) rồi mở cửa sổ Terminal mới.
 
-Ứng dụng báo khi CPU trên 90 °C hoặc pin trên 45 °C; có thể đổi hai ngưỡng này trong Settings.
+Ứng dụng báo khi CPU trên 90 °C hoặc pin trên 45 °C; có thể đổi hai ngưỡng này trong Cài đặt.
 
-Con số về pin là ước tính theo số chu kỳ sạc, tuổi pin và nhiệt độ, không phải phép đo. Hãy sửa lại ngày bắt đầu dùng pin ở trang Battery để kết quả sát hơn.
+Con số về pin là ước tính theo số chu kỳ sạc, tuổi pin và nhiệt độ, không phải phép đo. Hãy sửa lại ngày bắt đầu dùng pin ở trang Pin để kết quả sát hơn.
 
 ## Contributing
 
