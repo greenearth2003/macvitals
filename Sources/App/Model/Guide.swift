@@ -32,7 +32,7 @@ final class Guide: ObservableObject {
 }
 
 /// Parts of the window that the tour points at.
-enum GuideTarget: Hashable { case heat, tab(Model.Section), forecast, ports, floating, settings }
+enum GuideTarget: Hashable { case heat, tab(Pages.Section), forecast, ports, floating, settings }
 
 struct GuideTargets: PreferenceKey {
     static let defaultValue: [GuideTarget: Anchor<CGRect>] = [:]

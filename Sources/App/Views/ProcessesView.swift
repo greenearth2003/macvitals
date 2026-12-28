@@ -3,7 +3,6 @@ import SwiftUI
 struct ProcessesView: View {
     @EnvironmentObject private var model: Model
     @EnvironmentObject private var feed: Feed
-    @Environment(\.calm) private var still
     @AppStorage("sortByMemory") private var byMemory = false
     @State private var query = ""
 
@@ -39,13 +38,10 @@ struct ProcessesView: View {
                 LazyVStack(spacing: 2) {
                     ForEach(rows) { p in
                         Row(process: p, icon: model.icon(for: p.id), share: (byMemory ? p.memory : p.cpu) / peak, byMemory: byMemory)
-                            .transition(.opacity)
                     }
                 }
-                .animation(still ? nil : .snappy(duration: 0.3), value: rows.map(\.id))
             }
         }
-        .entrance(0)
     }
 
     private struct Row: View {

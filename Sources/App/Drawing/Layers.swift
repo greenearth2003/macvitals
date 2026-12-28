@@ -50,6 +50,66 @@ class LayerView: NSView {
     }
 }
 
+// MARK: - switching pages
+
+/// Covers what is below and fades away when that changes, so that everything new appears at once.
+struct Veil: NSViewRepresentable {
+    @Environment(\.calm) private var still
+    let shown: AnyHashable
+
+    final class Cover: LayerView { var shown: AnyHashable? }
+    func makeNSView(context: Context) -> Cover {
+        let view = Cover()
+        view.layer?.opacity = 0
+        return view
+    }
+    func updateNSView(_ view: Cover, context: Context) {
+        guard view.shown != shown else { return }
+        if view.shown != nil, !still {
+            view.update(0) { view.layer?.backgroundColor = NSColor(Color.page).cgColor }
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = 1
+            fade.toValue = 0
+            fade.duration = 0.2
+            fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            view.layer?.add(fade, forKey: "fade")
+        }
+        view.shown = shown
+    }
+}
+
+/// The highlight behind the selected tab. Slides to its new place.
+struct Pill: NSViewRepresentable {
+    @Environment(\.calm) private var still
+    let frame: CGRect
+
+    final class Highlight: LayerView {
+        let pill = CALayer()
+        var shown = CGRect.zero
+    }
+    func makeNSView(context: Context) -> Highlight {
+        let view = Highlight()
+        view.layer?.masksToBounds = false
+        view.pill.shadowOpacity = 0.12
+        view.pill.shadowRadius = 3
+        view.pill.shadowOffset = CGSize(width: 0, height: 1)
+        view.layer?.addSublayer(view.pill)
+        return view
+    }
+    func updateNSView(_ view: Highlight, context: Context) {
+        view.redraw = { [weak view] in if let view { draw(view, 0) } }
+        draw(view, still || view.shown.isEmpty || view.shown == frame ? 0 : 0.3)
+        view.shown = frame
+    }
+    private func draw(_ view: Highlight, _ duration: Double) {
+        view.update(duration) {
+            view.pill.frame = frame
+            view.pill.cornerRadius = frame.height / 2
+            view.pill.backgroundColor = NSColor(Color.card).cgColor
+        }
+    }
+}
+
 // MARK: - lines
 
 struct LineLayers: NSViewRepresentable {

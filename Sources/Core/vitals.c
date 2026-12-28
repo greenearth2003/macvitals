@@ -50,6 +50,7 @@ static const struct { const char *chip, *pcpu, *ecpu, *gpu; } CHIP_KEYS[] = {
     {"Apple M4", "Tp01 Tp05 Tp09 Tp0D Tp0V Tp0Y Tp0b Tp0e", "Te05 Te09 Te0H Te0S", "Tg0G Tg0H Tg0K Tg0L Tg0d Tg0e Tg0j Tg0k Tg1U Tg1k"},
     {"Apple M5", "Tp00 Tp04 Tp08 Tp0C Tp0G Tp0K", "Tp0O Tp0R Tp0U Tp0X Tp0a Tp0d Tp0g Tp0j Tp0m Tp0p Tp0u Tp0y", "Tg0U Tg0X Tg0d Tg0g Tg0j Tg1Y Tg1c Tg1g"},
     {"Apple M6", "Tp0j Tp0g Tp09 Tp07", "Te07 Te08 Te09 Te0c Te0h Te0i", "Tg1e Tg0d Tg0c Tg0b Tg1c Tg1d Tg07 Tg1f Tg09 Tg0a Tg1g"},
+    {"Apple A18 Pro", "Tp05 Tp0D", "Te05 Te0S", "Tg05 Tg0D Tg0L Tg0e"},  // MacBook Neo
 };
 
 static void choose_sensor_keys(void) {

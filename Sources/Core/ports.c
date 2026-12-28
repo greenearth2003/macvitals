@@ -112,13 +112,47 @@ static int smc_index(io_service_t port) {
     return 0;
 }
 
-// MagSafe, USB-C, USB-A, HDMI, others. Among equals left before right and rear before front, as far as this Mac says.
+static bool lists(io_service_t port, const char *property, const char *transport) {
+    CFStringRef key = CFStringCreateWithCString(NULL, property, kCFStringEncodingUTF8), want = CFStringCreateWithCString(NULL, transport, kCFStringEncodingUTF8);
+    CFArrayRef list = IORegistryEntryCreateCFProperty(port, key, NULL, 0);
+    bool found = list && CFGetTypeID(list) == CFArrayGetTypeID() && CFArrayContainsValue(list, CFRangeMake(0, CFArrayGetCount(list)), want);
+    if (list) CFRelease(list);
+    CFRelease(key), CFRelease(want);
+    return found;
+}
+
+static bool lid;  // a MacBook
+
+// MagSafe, USB-C, USB-A, HDMI, others. Among equals left before right, then as macOS counts: on a MacBook that
+// starts at the port next to the screen. A MacBook Neo has a USB 3 port there and a USB 2 port further out.
+// On other Macs the ports at the front come after those at the back.
 static int rank(const Port *p) {
     static const char *order[] = {"MagSafe", "USB-C", "USB-A", "HDMI"};
     int kind = 0;
     while (kind < 4 && strncmp(p->type, order[kind], strlen(order[kind]))) kind++;
-    return kind * 1000 + (strstr(p->place, "left") ? 0 : strstr(p->place, "right") ? 200 : 400)
-         + (strstr(p->place, "rear") || strstr(p->place, "back") ? 0 : strstr(p->place, "front") ? 100 : 50) + p->number;
+    return kind * 1000 + (!lid && strstr(p->place, "front") ? 200 : 0) + (strstr(p->place, "right") ? 100 : 0)
+         + (!strcmp(p->link, "USB 2") ? 50 : 0) + p->number;
+}
+
+// Says where the ports of a MacBook are, once they are in order. macOS has words for this too, such as "left-front",
+// but only left and right can be trusted there: on a MacBook Air M4 the "front" port is the one next to the screen.
+// Where macOS says nothing: every MacBook with Apple silicon has MagSafe and the first two USB-C ports on the left,
+// and everything else on the right. Other Macs keep the words of macOS.
+static void place_ports(void) {
+    if (!lid) return;
+    const char *side[MAX_PORTS];
+    for (int i = 0; i < nports; i++) {
+        const Port *p = &ports[i];
+        bool known = strstr(p->place, "left") || strstr(p->place, "right");
+        bool left = known ? strstr(p->place, "left") != NULL : p->magsafe || (!strcmp(p->type, "USB-C") && p->number <= 2);
+        side[i] = left ? "left" : "right";
+    }
+    for (int i = 0; i < nports; i++) {
+        int before = 0, after = 0;
+        for (int j = 0; j < nports; j++) if (j != i && !strcmp(ports[j].type, ports[i].type) && side[j] == side[i]) j < i ? before++ : after++;
+        const char *end = !before == !after ? "" : before ? ", far from screen" : ", near screen";
+        snprintf(ports[i].place, sizeof ports[i].place, "%s%s", side[i], end);
+    }
 }
 
 // USB ports are numbered from 1 in the order they are shown. Others get a number only if there are several.
@@ -146,6 +180,7 @@ static int add_port(uint64_t id, const char *type, int code, int number) {
     ports[i] = (Port){.id = id, .number = number, .out_w = NONE, .out_v = NONE, .out_a = NONE, .in_w = NONE, .in_v = NONE, .in_a = NONE,
                       .in_max_w = NONE, .in_max_v = NONE, .in = NONE, .out = NONE};
     strlcpy(ports[i].type, type, sizeof ports[i].type);
+    place_ports();
     name_ports();
     return i;
 }
@@ -156,6 +191,9 @@ static void find_ports(void) {
     static bool done;
     if (done) return;
     done = true;
+    io_service_t power = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"));
+    lid = power && number(power, "AppleClamshellState", -1) >= 0;
+    if (power) IOObjectRelease(power);
     io_iterator_t it;
     if (!IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOPort"), &it)) {
         for (io_service_t e; (e = IOIteratorNext(it));) {
@@ -166,6 +204,8 @@ static void find_ports(void) {
             }
             p.magsafe = !strncmp(p.type, "MagSafe", 7);
             inherited_text(e, CFSTR("port-location"), p.place, sizeof p.place);
+            const char *links[][2] = {{"CIO", "Thunderbolt"}, {"USB3", "USB 3"}, {"USB2", "USB 2"}};
+            for (int i = 0; i < 3 && !p.link[0]; i++) if (lists(e, "TransportsSupported", links[i][0])) strlcpy(p.link, links[i][1], sizeof p.link);
             IORegistryEntryGetRegistryEntryID(e, &p.id);
             int at = nports++;
             for (; at > 0 && rank(&ports[at - 1]) > rank(&p); at--) ports[at] = ports[at - 1], wiring[at] = wiring[at - 1];
@@ -186,6 +226,7 @@ static void find_ports(void) {
         if (e && !IORegistryEntryGetRegistryEntryID(e, &id) && find_port(HDMI, i) < 0) add_port(id, "HDMI", HDMI, i);
         if (e) IOObjectRelease(e);
     }
+    place_ports();
     name_ports();
 }
 
@@ -362,13 +403,7 @@ static void drop_filler(char *s) {
     if (strspn(s, (char[]){s[0], 0}) == strlen(s)) s[0] = 0;
 }
 
-static bool transport_active(io_service_t port, CFStringRef transport) {
-    CFArrayRef list = IORegistryEntryCreateCFProperty(port, CFSTR("TransportsActive"), NULL, 0);
-    bool found = list && CFGetTypeID(list) == CFArrayGetTypeID() && CFArrayContainsValue(list, CFRangeMake(0, CFArrayGetCount(list)), transport);
-    if (list) CFRelease(list);
-    return found;
-}
-static bool thunderbolt(int port) { return wiring[port].service && transport_active(wiring[port].service, CFSTR("CIO")); }
+static bool thunderbolt(int port) { return wiring[port].service && lists(wiring[port].service, "TransportsActive", "CIO"); }
 
 // The port a USB device is on, or -1 if it is built in or macOS does not say.
 static int usb_port(io_service_t device) {
@@ -563,12 +598,8 @@ void ports_report(void) {
     for (int i = 0; i < nports; i++) {
         const Port *p = &ports[i];
         printf("%s%s", i ? "\n" : "", p->name);
-        if (p->place[0]) {
-            char place[24];
-            strlcpy(place, p->place, sizeof place);
-            for (char *c = place; *c; c++) if (*c == '-') *c = ' ';
-            printf(" (%s)", place);
-        }
+        const char *about[] = {p->place, p->link};
+        if (p->place[0] || p->link[0]) printf(" (%s%s%s)", about[0], p->place[0] && p->link[0] ? ", " : "", about[1]);
         puts(p->connected ? "" : ": empty");
         if (p->wet) puts("  LIQUID DETECTED: unplug everything and let the port dry");
         if (p->waiting) puts("  macOS is asking whether to allow this accessory");

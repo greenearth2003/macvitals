@@ -9,19 +9,19 @@ struct BatteryView: View {
         if let b = model.battery {
             VStack(spacing: 14) {
                 HStack(spacing: 14) {
-                    health(b).entrance(0)
-                    facts(b).frame(width: 330).entrance(1)
+                    health(b)
+                    facts(b).frame(width: 330)
                 }
                 .frame(height: 246)
                 if b.wear.reliable {
-                    projection(b).frame(height: 318).entrance(2).guide(.forecast)
-                    HStack(spacing: 14) { table(b).entrance(3); advice(b).entrance(4) }.frame(height: 178)
+                    projection(b).frame(height: 318).guide(.forecast)
+                    HStack(spacing: 14) { table(b); advice(b) }.frame(height: 178)
                 } else {
                     Card(tr("Estimate")) {
                         ContentUnavailableView(tr("Too early to tell"), systemImage: "hourglass",
                                                description: Text(tr("An estimate needs a battery older than six months with some wear on it. If the date above is wrong, correct it.")))
                     }
-                    .frame(height: 260).entrance(2)
+                    .frame(height: 260)
                 }
             }
         } else {

@@ -7,7 +7,7 @@ struct MacVitalsApp: App {
     var body: some Scene {
         // The model is passed on, not observed here: observing it would rebuild every scene on each sample.
         Window("MacVitals", id: "main") {
-            MainView().environmentObject(delegate.model).environmentObject(delegate.model.alerts).environmentObject(delegate.guide).environmentObject(delegate.model.feed(.main)).environmentObject(delegate.floating).readsCalm().followsPreferences()
+            MainView().environmentObject(delegate.model).environmentObject(delegate.model.pages).environmentObject(delegate.model.alerts).environmentObject(delegate.guide).environmentObject(delegate.model.feed(.main)).environmentObject(delegate.floating).readsCalm().followsPreferences()
                 .frame(minWidth: 960, minHeight: 620)
                 .onAppear { delegate.windowReady() }
         }

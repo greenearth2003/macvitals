@@ -215,8 +215,10 @@
 /* Ports page */
 "left" = "bên trái";
 "right" = "bên phải";
-"front" = "phía trước";
-"rear" = "phía sau";
+"left, near screen" = "bên trái, gần màn hình";
+"left, far from screen" = "bên trái, xa màn hình";
+"right, near screen" = "bên phải, gần màn hình";
+"right, far from screen" = "bên phải, xa màn hình";
 "This port does not report its power or data rate." = "Cổng này không cho biết điện năng và tốc độ dữ liệu.";
 "Charger" = "Bộ sạc";
 "Display" = "Màn hình";
@@ -235,8 +237,6 @@
 "Unknown device" = "Thiết bị chưa rõ loại";
 "Reading the ports…" = "Đang đọc các cổng…";
 "macOS does not say what the ports of this Mac are doing." = "macOS không cho biết tình trạng các cổng của máy này.";
-"This Mac" = "Máy Mac";
-"Your devices" = "Thiết bị cắm vào";
 "Liquid in this port. Unplug everything and let it dry." = "Có nước trong cổng. Rút hết ra và để cổng khô.";
 "macOS is asking whether to allow this accessory" = "macOS đang hỏi bạn có cho phép phụ kiện này không";
 "Powers this Mac" = "Đang cấp điện cho máy";
@@ -246,8 +246,8 @@
 "It does not say what it is" = "Thiết bị không cho biết nó là gì";
 "Often a cable, or a device that only takes power." = "Thường là dây cáp, hoặc đồ chỉ lấy điện.";
 "up to %.0f W at %.0f V" = "tối đa %.0f W ở %.0f V";
-"Power in" = "Điện vào";
-"Power out" = "Điện ra";
+"Power in" = "Nguồn vào";
+"Power out" = "Nguồn ra";
 "Data" = "Dữ liệu";
 "Read: into the Mac. Write: out of the Mac. The picture for a display travels separately and is not counted." = "Đọc: từ thiết bị vào máy. Ghi: từ máy ra thiết bị. Hình ảnh ra màn hình đi đường riêng nên không tính.";
 "Not counting the picture for the display" = "Không tính hình ảnh ra màn hình";
@@ -269,7 +269,7 @@
 "Now click Ports" = "Giờ bấm vào Cổng kết nối";
 "This page is about everything you plug into your Mac." = "Trang này cho biết mọi thứ bạn đang cắm vào máy.";
 "What goes through each port" = "Từng cổng đang làm gì";
-"Here you see the power going in and out, what is plugged in, and how fast it reads and writes. Try plugging something in." = "Ở đây có điện vào, điện ra, thiết bị đang cắm và tốc độ đọc, ghi. Thử cắm một thiết bị xem sao.";
+"Click a port to see what is plugged in, the power through it, and how fast it reads and writes. Hold ⌘ and click to see several." = "Bấm vào một cổng để xem thiết bị đang cắm, nguồn vào, nguồn ra và tốc độ đọc, ghi. Giữ ⌘ rồi bấm để xem nhiều cổng.";
 "Try the floating window" = "Thử cửa sổ nổi";
 "This button opens a small window with the key numbers. Click it." = "Nút này mở một cửa sổ nhỏ có các số chính. Bấm thử nhé.";
 "There it is" = "Cửa sổ nổi đây rồi";
@@ -290,3 +290,21 @@
 "Show the Guide" = "Xem hướng dẫn";
 "Wall outlet" = "Ổ điện";
 "A forecast appears here once your battery has aged enough to measure. A new battery needs a few months." = "Dự báo sẽ hiện ở đây khi pin đã dùng đủ lâu để đo được. Pin mới cần vài tháng.";
+"Ports of this Mac" = "Các cổng của máy";
+"Click a port to see it. Hold ⌘ and click to see several at once." = "Bấm vào cổng để xem. Giữ ⌘ rồi bấm để xem nhiều cổng cùng lúc.";
+"Show ports in use" = "Xem các cổng đang dùng";
+"Nothing is plugged in" = "Chưa cắm gì";
+"Plug something in and it shows up here." = "Cắm thiết bị vào là thấy ngay ở đây.";
+"Left side" = "Cạnh trái";
+"Right side" = "Cạnh phải";
+"Toward the screen" = "Phía màn hình";
+"%@ in" = "Vào %@";
+"%@ out" = "Ra %@";
+"Liquid!" = "Có nước!";
+"Needs permission" = "Chờ cho phép";
+"Headphones" = "Tai nghe";
+"SD card" = "Thẻ SD";
+"not measured" = "không đo";
+"MacVitals does not measure this one." = "MacVitals không đo cổng này.";
+"front" = "phía trước";
+"rear" = "phía sau";

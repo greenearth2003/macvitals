@@ -13,6 +13,8 @@ extension Color {
     static let track = dynamic(0xececee, 0x2a2a2c)
     static let ink = dynamic(0x191919, 0xefefef)
     static let ink2 = dynamic(0x666666, 0x9c9c9c)
+    static let metalLight = dynamic(0xeceef1, 0x5a5c61), metal = dynamic(0xd3d6db, 0x46484c), metalDark = dynamic(0xb9bdc4, 0x323437)
+    static let socket = dynamic(0x34363a, 0x0d0d0e)
     // Series colors, in fixed order (validated for color blindness as a set).
     static let blue1 = dynamic(0x257de0, 0x338ced)
     static let orange2 = dynamic(0xf47230, 0xe76624)
@@ -117,22 +119,4 @@ extension Card where Trailing == EmptyView {
     init(_ title: String, @ViewBuilder content: () -> Content) {
         self.init(title: title, trailing: { EmptyView() }, content: content)
     }
-}
-
-/// Cards rise into place one after another when a section opens.
-private struct Entrance: ViewModifier {
-    @Environment(\.calm) private var still
-    let order: Int
-    @State private var shown = false
-    func body(content: Content) -> some View {
-        content
-            .opacity(shown ? 1 : 0)
-            .offset(y: shown || still ? 0 : 14)
-            .onAppear {
-                withAnimation(.spring(duration: 0.5, bounce: 0.15).delay(still ? 0 : Double(order) * 0.05)) { shown = true }
-            }
-    }
-}
-extension View {
-    func entrance(_ order: Int) -> some View { modifier(Entrance(order: order)) }
 }

@@ -12,8 +12,9 @@ typedef struct {
     uint64_t id;                 // stays the same until the Mac restarts
     char name[32];               // "USB-C 1", "MagSafe" or "HDMI"
     char type[24];               // as macOS calls it: "USB-C", "MagSafe 3", "HDMI", "USB-A" and so on
-    char place[24];              // "left-rear", or "" if this Mac does not say
-    int number;                  // as macOS counts, which is not always from left to right
+    char place[32];              // "left, near screen", "right" or "" if this Mac does not say
+    char link[16];               // the fastest it can do: "Thunderbolt", "USB 3", "USB 2" or ""
+    int number;                  // as macOS counts
     bool magsafe, connected;
     bool wet;                    // the port has detected liquid
     bool waiting;                // macOS is asking whether to allow the accessory

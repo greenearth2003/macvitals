@@ -56,10 +56,11 @@ $(APP)/Contents/_CodeSignature: $(B)/app.bin Resources/Info.plist Resources/AppI
 	codesign --force --sign - --requirements '=designated => identifier "io.github.greenearth2003.macvitals"' $(APP)
 	@touch $@
 
-test: $(B)/battery_test $(B)/ports_test $(B)/heat_alarm_test $(B)/translation_test
+test: $(B)/battery_test $(B)/ports_test $(B)/heat_alarm_test $(B)/mac_shape_test $(B)/translation_test
 	$(B)/battery_test
 	$(B)/ports_test
 	$(B)/heat_alarm_test
+	$(B)/mac_shape_test
 	$(B)/translation_test Sources/App $(WORDS)
 
 # These include the file that they test, so its own object is left out.
@@ -67,6 +68,10 @@ $(B)/%_test: Tests/%_test.c Sources/Core/%.c $(CORE) $(HEADERS)
 	$(CC) $(CFLAGS) -mmacosx-version-min=$(MACOS) -ISources/Core $< $(filter-out $(B)/$*.o,$(filter %.o,$^)) -o $@ $(LIBS) -Wl,-weak-lIOReport
 
 $(B)/heat_alarm_test: Tests/heat_alarm_test.swift Sources/App/Model/HeatAlarm.swift $(OVERLAY)
+	@mkdir -p $(B)
+	swiftc -parse-as-library -target arm64-apple-macos$(MACOS) $(VFS) $(filter %.swift,$^) -o $@
+
+$(B)/mac_shape_test: Tests/mac_shape_test.swift Sources/App/Model/MacShape.swift $(OVERLAY)
 	@mkdir -p $(B)
 	swiftc -parse-as-library -target arm64-apple-macos$(MACOS) $(VFS) $(filter %.swift,$^) -o $@
 

@@ -11,9 +11,9 @@ Temperature, CPU, GPU, memory, network, disk, power and USB-C ports for Apple si
 
 ## Highlights
 
-- **Light on your Mac.** 0.3% of one CPU core in the menu bar, about 1.5% with the full window open, roughly 45 MB of memory and an app of just over 1 MB.
+- **Light on your Mac.** 0.3% of one CPU core in the menu bar, about 1.5% with the full window open, roughly 45 to 65 MB of memory and an app of just over 1 MB.
 - **Uses only what it shows.** Each view measures just the numbers on screen. Close the window or shrink it, and MacVitals does less work by itself. [How that works](#light-on-your-mac)
-- **Sees what is plugged in.** Each USB-C port, MagSafe and HDMI: which device, how many watts go in or out, and how fast it reads and writes.
+- **Sees what is plugged in.** A drawing of your own MacBook with every port in its real place. Click one to see which device it holds, how many watts go in or out, and how fast it reads and writes.
 - **Knows how your battery ages.** Capacity left, what wore it out, and a forecast for the coming years with a best and a worst case.
 - **Shows where the power comes from.** Battery, charger with the battery idle, or both at once.
 - **Warns you about heat.** You set the limits for the CPU and the battery, and the alert names the busiest process.
@@ -46,7 +46,7 @@ Measured on a MacBook Air M4 with the default 2 second interval, including the h
 
 ## Install
 
-You need Apple silicon (M1 or later) and macOS 14 or later. Nothing here asks for an administrator password. Pick one way.
+You need Apple silicon (any M-series chip, or a MacBook Neo) and macOS 14 or later. Nothing here asks for an administrator password. Pick one way.
 
 ### Quick: ready-made
 
@@ -74,9 +74,9 @@ make -C macvitals install
 open ~/Applications/MacVitals.app
 ```
 
-### Let Claude do it
+### Let an AI agent do it
 
-In [Claude Code](https://claude.com/claude-code), paste:
+Paste this into your AI agent:
 
 ```
 Install MacVitals on this Mac by following https://github.com/greenearth2003/macvitals/blob/main/INSTALL.md
@@ -98,7 +98,7 @@ To update, repeat the install. To remove it, quit MacVitals and run `rm -r ~/App
 - **Where the power comes from**: battery, charger alone with the battery idle, charger while charging, or charger and battery together when the Mac needs more than the charger gives.
 - **Heat alerts**: a notification when the CPU stays above 90 °C or the battery above 45 °C for 10 seconds, naming the process that uses the most CPU. Set your own limits, or turn it off, in Settings. The menu bar icon becomes a flame for as long as it is too hot. macOS asks for permission once; if you miss the question, click the crossed-out bell at the top right of the window.
 - **Battery**: capacity left, what it was lost to, and where it is heading.
-- **Ports**: MagSafe, USB-C 1, USB-C 2 and so on, and HDMI if your Mac has it. Ports in use get a card each. It names what is plugged in (drive, display, hub, phone, keyboard and so on) with its maker, link speed or resolution, and shows the power through the port and the data read and written. The strip at the top adds it up, from the charger to the Mac to your devices.
+- **Ports**: MagSafe, USB-C 1, USB-C 2 and so on, and HDMI if your Mac has it. The drawing at the top shows the sides of your Mac with each port in its place; there is one for the MacBook Air, the MacBook Pro and the MacBook Neo, and other Macs get a plain panel. Ports in use are chosen by themselves. Click a port to see only that one, hold ⌘ and click to see several. Each gets a card that names what is plugged in (drive, display, hub, phone, keyboard and so on) with its maker, link speed or resolution, and shows the power through the port and the data read and written.
 - **Processes**: the busiest ones, by CPU or memory, with a filter.
 - **Guide**: opens by itself the first time, and asks you to click things in the real window. Skip it with Esc; the Help menu brings it back.
 - **Floating window**: the key numbers above your other apps, on every Space and over full-screen apps. Double-click to switch between the full and the compact size, drag it anywhere, press ⇧⌘F in MacVitals to show or hide it.
@@ -108,7 +108,7 @@ To update, repeat the install. To remove it, quit MacVitals and run `rm -r ~/App
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/ports-dark.png">
-  <img alt="Ports page: charger, display and hub with their power and data rates" src="docs/images/ports-light.png">
+  <img alt="Ports page: the sides of a MacBook Air with its ports, and the power and data rates of the charger, display and hub" src="docs/images/ports-light.png">
 </picture>
 
 <p>
@@ -147,7 +147,7 @@ The date the battery entered service matters a lot. MacVitals guesses it from wh
 ## Good to know
 
 - **Sensors are undocumented.** Temperatures come from the SMC with a table of keys per chip. Only the M4 has been checked against a real machine. The table is based on the one in the [Stats](https://github.com/exelban/stats) project ([notice](THIRD_PARTY_NOTICES.md)). On chips with three kinds of cores, the clock speed of the middle kind is not shown. If yours look wrong, open an issue with the output of `macvitals --sensors`.
-- **Ports are undocumented too.** The page was checked on a MacBook Air M4 with a MagSafe charger, a USB hub and a display. Data rates count USB traffic and followed a USB 2.0 test load on the right port; a fast drive, Thunderbolt devices and other Macs have not been tested. HDMI is recognised from how other Macs describe it, and shows the display but no power or data rate. The picture for a display travels separately and is not counted.
+- **Ports are undocumented too.** The page was checked on a MacBook Air M4 with a MagSafe charger, a USB hub and a display. Data rates count USB traffic and followed a USB 2.0 test load on the right port; a fast drive, Thunderbolt devices and other Macs have not been tested. HDMI is recognised from how other Macs describe it, and shows the display but no power or data rate. The headphone jack and the SD card slot are drawn but not measured. The picture for a display travels separately and is not counted.
 - **CPU power in watts is missing** because macOS gives it only to administrators. System power is shown instead.
 - **Privacy.** MacVitals makes no network connections. Battery readings stay in `~/Library/Application Support/macvitals`.
 
@@ -159,9 +159,9 @@ MacVitals theo dõi nhiệt độ (°C hoặc °F), CPU, GPU, RAM, mạng, ổ �
 
 ### Điểm nổi bật
 
-- **Rất nhẹ máy.** Chỉ tốn khoảng 0,3% một nhân CPU khi nằm trên thanh menu, 1,5% khi mở cửa sổ chính, khoảng 45 MB RAM, app chỉ nặng hơn 1 MB.
+- **Rất nhẹ máy.** Chỉ tốn khoảng 0,3% một nhân CPU khi nằm trên thanh menu, 1,5% khi mở cửa sổ chính, khoảng 45 đến 65 MB RAM, app chỉ nặng hơn 1 MB.
 - **Hiện gì đo nấy.** Mỗi chế độ chỉ đo những số đang hiển thị. Đóng hoặc thu nhỏ cửa sổ là app tự giảm việc, không chiếm tài nguyên vô ích.
-- **Biết đang cắm gì.** Từng cổng USB-C, MagSafe và HDMI: thiết bị gì, điện vào hay ra bao nhiêu watt, đọc và ghi nhanh cỡ nào.
+- **Biết đang cắm gì.** Hình vẽ đúng dòng MacBook của bạn, cổng nào nằm đúng chỗ cổng đó. Bấm vào cổng để xem đang cắm thiết bị gì, nguồn vào hay nguồn ra bao nhiêu watt, đọc và ghi nhanh cỡ nào.
 - **Biết pin chai ra sao.** Dung lượng còn lại, chai vì đâu, và dự báo cho các năm tới.
 - **Biết máy đang lấy điện từ đâu.** Từ pin, thẳng từ bộ sạc để pin nghỉ, hay từ cả hai.
 - **Cảnh báo khi nóng.** Bạn tự đặt ngưỡng cho CPU và pin, thông báo kèm tên ứng dụng đang chạy nặng nhất.
@@ -184,7 +184,7 @@ MacVitals theo dõi nhiệt độ (°C hoặc °F), CPU, GPU, RAM, mạng, ổ �
 
 **Cài nhanh:** mở Terminal, dán khối lệnh ở mục [Quick: ready-made](#quick-ready-made). Lệnh sẽ tải bản mới nhất, kiểm tra, cài đặt rồi mở ứng dụng. Không nên tải file zip bằng trình duyệt, vì macOS sẽ chặn ứng dụng chưa được Apple công chứng.
 
-**Nhờ Claude cài:** mở Claude Code rồi dán câu lệnh ở mục [Let Claude do it](#let-claude-do-it).
+**Nhờ AI Agent cài:** dán câu lệnh ở mục [Let an AI agent do it](#let-an-ai-agent-do-it) vào AI Agent bạn đang dùng.
 
 Ứng dụng nằm trong `~/Applications`, công cụ dòng lệnh là `~/.local/bin/macvitals`. Nếu máy báo không tìm thấy lệnh `macvitals`, chạy lệnh `echo` ở mục [After installing](#after-installing) rồi mở cửa sổ Terminal mới.
 

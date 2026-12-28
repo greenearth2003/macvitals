@@ -4,6 +4,7 @@ import SwiftUI
 struct GuideView: View {
     @EnvironmentObject private var guide: Guide
     @EnvironmentObject private var model: Model
+    @EnvironmentObject private var pages: Pages
     @EnvironmentObject private var feed: Feed
     @EnvironmentObject private var floating: FloatingWindow
     @EnvironmentObject private var alerts: HeatAlerts
@@ -15,8 +16,8 @@ struct GuideView: View {
     /// Whether the user has done what this step asks for.
     private var done: Bool {
         switch step {
-        case .battery: model.section == .battery
-        case .ports: model.section == .ports
+        case .battery: pages.current == .battery
+        case .ports: pages.current == .ports
         case .floating: floating.shown
         default: true
         }
@@ -56,12 +57,12 @@ struct GuideView: View {
     }
 
     private func prepare() {
-        if step == .heat { model.section = .overview }
+        if step == .heat { pages.open(.overview) }
     }
     private func doIt() {
         switch step {
-        case .battery: withAnimation(still ? nil : .page) { model.section = .battery }
-        case .ports: withAnimation(still ? nil : .page) { model.section = .ports }
+        case .battery: pages.open(.battery)
+        case .ports: pages.open(.ports)
         case .floating: floating.show()
         default: break
         }
@@ -124,7 +125,7 @@ struct GuideView: View {
         case .heat: tr("Each bar shows how close a part is to its own limit. The fuller the bar, the closer. Right now the hottest point is %@.", Format.temp0(feed.now.sensor(T_HOT)?.now ?? feed.now.sensor(T_SOC)?.now ?? 0))
         case .battery where done && targets[.forecast] == nil: tr("A forecast appears here once your battery has aged enough to measure. A new battery needs a few months.")
         case .battery: done ? tr("Drag the slider below the chart: a cooler battery lasts longer. The estimate improves if you correct the date under “In use since”.") : tr("This page shows how much capacity is left and what used it up.")
-        case .ports: done ? tr("Here you see the power going in and out, what is plugged in, and how fast it reads and writes. Try plugging something in.") : tr("This page is about everything you plug into your Mac.")
+        case .ports: done ? tr("Click a port to see what is plugged in, the power through it, and how fast it reads and writes. Hold ⌘ and click to see several.") : tr("This page is about everything you plug into your Mac.")
         case .floating: done ? tr("It stays above your other apps. Drag it anywhere, double-click it to shrink it, and click this button again to hide it.") : tr("This button opens a small window with the key numbers. Click it.")
         case .alerts: tr("MacVitals can notify you when the CPU passes %@ or the battery %@. You can change both limits in Settings, behind this button.", Format.temp0(HeatAlerts.cpuLimit.value), Format.temp0(HeatAlerts.batteryLimit.value))
         case .finish: tr("Close this window whenever you like: MacVitals stays in the menu bar and uses even less of your Mac. To see this tour again, open the Help menu.")

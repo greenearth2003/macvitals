@@ -21,7 +21,7 @@ make dist       # package a release into build/dist
 | `Sources/App/Support` | appearance, language, temperature unit, and screenshots for the documentation |
 | `Resources` | `Info.plist`, the app icon and the translations |
 | `Scripts` | draws the app icon (`make icon`) |
-| `Tests` | the wear model, the kinds of USB devices, the heat alarm and the translation |
+| `Tests` | the wear model, the ports and what is plugged into them, the drawings of the Macs, the heat alarm and the translation |
 
 The app and the terminal tool both use `Sources/Core`; it knows nothing about either. It is not thread-safe, so the app calls it from one serial queue, in `Sampler`.
 

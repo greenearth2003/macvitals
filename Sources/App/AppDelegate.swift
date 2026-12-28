@@ -29,6 +29,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 DispatchQueue.main.async { self?.findViewers() }
             }
         }
+        NotificationCenter.default.addObserver(forName: NSWindow.willStartLiveResizeNotification, object: nil, queue: .main) { [model] _ in
+            MainActor.assumeIsolated { model.pages.keepOnlyCurrent() }
+        }
         floating.sizeChanged = { [weak self] in self?.findViewers() }
         if UserDefaults.standard.bool(forKey: "floating"), !Model.demo { floating.show() }
     }

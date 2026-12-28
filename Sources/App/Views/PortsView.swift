@@ -3,103 +3,85 @@ import SwiftUI
 /// What is plugged in, the power through each port, and how fast data moves.
 struct PortsView: View {
     @EnvironmentObject private var feed: Feed
-    @Environment(\.calm) private var still
+    @EnvironmentObject private var model: Model
+    @State private var picked: Set<UInt64> = []     // empty: every port in use
 
     var body: some View {
         let ports = feed.now.ports ?? []
-        VStack(spacing: 14) {
-            if ports.isEmpty {
-                ContentUnavailableView(feed.now.ports == nil ? tr("Reading the ports…") : tr("macOS does not say what the ports of this Mac are doing."), systemImage: "cable.connector")
-                    .frame(maxWidth: .infinity, minHeight: 420)
-            } else {
-                PowerFlow(ports: ports, source: feed.now.source, system: feed.now.systemWatts).entrance(0)
-                rows(ports.filter(\.used), free: ports.filter { !$0.used })
+        if ports.isEmpty {
+            ContentUnavailableView(feed.now.ports == nil ? tr("Reading the ports…") : tr("macOS does not say what the ports of this Mac are doing."), systemImage: "cable.connector")
+                .frame(maxWidth: .infinity, minHeight: 420)
+        } else {
+            let shown = ports.filter { picked.isEmpty ? $0.used : picked.contains($0.id) }, ids = Set(shown.map(\.id))
+            VStack(spacing: 14) {
+                Card(title: model.macName.isEmpty ? tr("Ports of this Mac") : model.macName, trailing: { totals(ports) }) {
+                    PortMap(mac: model.macName, ports: ports, chosen: ids) { id, add in picked = add ? ids.symmetricDifference([id]) : [id] }
+                    HStack {
+                        Text(tr("Click a port to see it. Hold ⌘ and click to see several at once."))
+                        Spacer(minLength: 8)
+                        if !picked.isEmpty { Button(tr("Show ports in use")) { picked = [] }.buttonStyle(.borderless).tint(.blue1) }
+                    }
+                    .font(.system(size: 11)).foregroundStyle(Color.ink2).lineLimit(1).frame(height: 14)
+                }
+                .guide(.ports)
+                cards(shown).overlay { Veil(shown: ids) }
             }
         }
-        .animation(still ? nil : .page, value: ports.map(\.devices.count))
-        .animation(still ? nil : .page, value: ports.map(\.used))
     }
 
-    /// Ports in use get a card each. The free ones share the empty place next to the last card, or a flat row of their own.
-    @ViewBuilder private func rows(_ used: [PortReading], free: [PortReading]) -> some View {
-        let across = used.count < 3 ? used.count + (free.isEmpty ? 0 : 1) : used.count == 4 ? 2 : 3
-        let gap = !used.isEmpty && used.count % across != 0
-        let example = used.first { !$0.magsafe } ?? used.first
-        ForEach(Array(stride(from: 0, to: used.count, by: max(across, 1))), id: \.self) { start in
-            let row = used[start..<min(start + across, used.count)]
-            let lines = row.map { max(1, $0.devices.count) }.max() ?? 1
-            HStack(spacing: 14) {
-                ForEach(row) { port in
-                    PortCard(port: port, lines: lines, traces: feed.history.ports[port.id] ?? .init(), tick: feed.now.tick)
-                        .transition(.opacity).entrance((row.firstIndex(of: port) ?? 0) + 1)
-                        .anchorPreference(key: GuideTargets.self, value: .bounds) { port.id == example?.id ? [.ports: $0] : [:] }
-                }
-                if row.count < across {
-                    VStack(spacing: 14) { ForEach(free) { FreePort(port: $0) } }.frame(maxWidth: .infinity, maxHeight: .infinity).entrance(row.count + 1)
+    /// Where the power comes from and how much goes out again.
+    private func totals(_ ports: [PortReading]) -> some View {
+        let input = ports.compactMap(\.fromCharger?.watts), output = ports.compactMap(\.toDevice?.watts).reduce(0, +), source = feed.now.source
+        let charging = ports.contains(where: \.charging) || (source ?? .battery) != .battery
+        return HStack(spacing: 14) {
+            // No source: a Mac without a battery.
+            if charging { total("bolt.fill", .good, tr("Power in"), input.isEmpty ? nil : input.reduce(0, +)) }
+            else if source == nil { total("powerplug.fill", .ink2, tr("Wall outlet"), feed.now.systemWatts) }
+            else { total("battery.75percent", .ink2, tr("Battery"), feed.now.systemWatts) }
+            total("bolt.fill", .blue1, tr("Power out"), output)
+        }
+    }
+    private func total(_ icon: String, _ color: Color, _ name: String, _ watts: Double?) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon).foregroundStyle(color)
+            Text(name)
+            Live(Format.watts(watts)).fontWeight(.semibold).foregroundStyle(Color.ink)
+        }
+        .lineLimit(1)
+    }
+
+    @ViewBuilder private func cards(_ shown: [PortReading]) -> some View {
+        let across = shown.count == 4 ? 2 : min(shown.count, 3)
+        if shown.isEmpty {
+            ContentUnavailableView(tr("Nothing is plugged in"), systemImage: "cable.connector", description: Text(tr("Plug something in and it shows up here.")))
+                .frame(maxWidth: .infinity, minHeight: 260)
+        } else {
+            VStack(spacing: 14) {
+                ForEach(Array(stride(from: 0, to: shown.count, by: across)), id: \.self) { start in
+                    let row = shown[start..<min(start + across, shown.count)]
+                    let lines = row.map { max(1, $0.devices.count) }.max() ?? 1
+                    HStack(spacing: 14) {
+                        ForEach(row) { port in
+                            if port.used { PortCard(port: port, lines: lines, traces: feed.history.ports[port.id] ?? .init(), tick: feed.now.tick) } else { FreePort(port: port) }
+                        }
+                        ForEach(row.count..<across, id: \.self) { _ in Color.clear }
+                    }
+                    .modifier(RowHeight(least: 290 + 42 * Double(lines), fills: shown.count <= across))
                 }
             }
-            .modifier(RowHeight(least: max(340 + 42 * Double(lines), 90 * Double(free.count)), fills: used.count <= across, below: gap || free.isEmpty ? 0 : 110))
-        }
-        if !gap, !free.isEmpty {
-            HStack(spacing: 14) { ForEach(free) { FreePort(port: $0) } }.frame(height: 96).entrance(across + 1)
-                .anchorPreference(key: GuideTargets.self, value: .bounds) { example == nil ? [.ports: $0] : [:] }
         }
     }
 }
 
 /// Cards in a row are equally tall, so their charts line up. A single row also uses the free height of the window.
 private struct RowHeight: ViewModifier {
-    let least: Double, fills: Bool, below: Double
+    let least: Double, fills: Bool
     func body(content: Content) -> some View {
         if fills {
-            content.containerRelativeFrame(.vertical) { height, _ in min(max(least, height - 138 - below), least + 190) }
+            content.containerRelativeFrame(.vertical) { height, _ in min(max(least, height - 271), least + 190) }
         } else {
             content.frame(height: least)
         }
-    }
-}
-
-/// Charger, Mac and devices in a row, with the watts between them.
-private struct PowerFlow: View {
-    let ports: [PortReading], source: PowerSource?, system: Double?     // no source: a Mac without a battery
-
-    var body: some View {
-        let input = ports.compactMap(\.fromCharger?.watts), output = ports.compactMap(\.toDevice?.watts).reduce(0, +)
-        let charging = ports.contains(where: \.charging) || (source ?? .battery) != .battery
-        let (icon, name): (String, String) = charging ? ("powerplug.fill", tr("Charger")) : source == nil ? ("powerplug.fill", tr("Wall outlet")) : ("battery.75percent", tr("Battery"))
-        HStack(alignment: .top, spacing: 0) {
-            node(icon, name, active: true)
-            arrow(!charging ? Format.watts(system) : input.isEmpty ? "–" : Format.watts(input.reduce(0, +)), active: true)
-            node("laptopcomputer", tr("This Mac"), active: true)
-            arrow(Format.watts(output), active: output > 0.05)
-            node("cable.connector", tr("Your devices"), active: output > 0.05)
-        }
-        .padding(.horizontal, 28).padding(.vertical, 16)
-        .frame(maxWidth: .infinity)
-        .background(Color.card, in: .rect(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.hairline))
-        .shadow(color: .black.opacity(0.04), radius: 5, y: 2)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func node(_ icon: String, _ name: String, active: Bool) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: icon).font(.system(size: 19, weight: .medium)).foregroundStyle(active ? Color.blue1 : .ink2)
-                .frame(width: 46, height: 46).background((active ? Color.blue1 : .ink2).opacity(0.12), in: .circle)
-            Text(name).font(.system(size: 12, weight: .medium)).foregroundStyle(Color.ink2).lineLimit(1)
-        }
-        .frame(width: 110)
-    }
-    private func arrow(_ value: String, active: Bool) -> some View {
-        VStack(spacing: 0) {
-            Live(value).font(.system(size: 17, weight: .semibold, design: .rounded)).foregroundStyle(active ? Color.ink : .ink2).frame(height: 18).offset(y: -4)
-            HStack(spacing: -1) {       // level with the middle of the circles
-                Capsule().frame(height: 2)
-                Image(systemName: "chevron.right").font(.system(size: 9, weight: .heavy))
-            }
-            .foregroundStyle(active ? Color.blue1 : .track)
-        }
-        .frame(maxWidth: .infinity)
     }
 }
 
@@ -107,7 +89,9 @@ private struct PortCard: View {
     let port: PortReading, lines: Int, traces: History.PortTraces, tick: Int
 
     var body: some View {
-        Card(title: port.name, trailing: { Text(port.spot).lineLimit(1) }) {
+        Card(title: port.name, trailing: {
+            ViewThatFits(in: .horizontal) { Text([port.link, port.spot].filter { !$0.isEmpty }.joined(separator: " · ")); Text(port.spot) }.lineLimit(1)
+        }) {
             status
             VStack(alignment: .leading, spacing: 10) {
                 if port.devices.isEmpty {
@@ -237,7 +221,7 @@ private struct FreePort: View {
         VStack(spacing: 4) {
             Image(systemName: port.name.hasPrefix("HDMI") ? "display" : port.magsafe ? "powerplug" : "cable.connector").font(.system(size: 18)).foregroundStyle(Color.ink2).frame(height: 24)
             Text(port.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.ink)
-            Text(port.spot.isEmpty ? tr("Empty") : tr("Empty") + " · " + port.spot).font(.system(size: 12)).foregroundStyle(Color.ink2)
+            Text([tr("Empty"), port.link, port.spot].filter { !$0.isEmpty }.joined(separator: " · ")).font(.system(size: 12)).foregroundStyle(Color.ink2)
         }
         .lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

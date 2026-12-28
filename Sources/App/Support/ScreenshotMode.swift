@@ -4,12 +4,14 @@ extension AppDelegate {
     /// Developer option: draw every section to PNG files, in light and dark, and quit.
     func snapshot(to folder: URL) async {
         guard let window = NSApp.windows.first(where: { $0.canBecomeMain }), let view = window.contentView else { return NSApp.terminate(nil) }
+        // On the sharpest display there is.
+        if let screen = NSScreen.screens.max(by: { $0.backingScaleFactor < $1.backingScaleFactor }) { window.setFrameOrigin(screen.visibleFrame.origin) }
         window.setContentSize(NSSize(width: 1120, height: 850))
         try? await Task.sleep(for: .seconds(40))
         for (name, look) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             NSApp.appearance = NSAppearance(named: look)
-            for section in Model.Section.allCases {
-                model.section = section
+            for section in Pages.Section.allCases {
+                model.pages.open(section)
                 await settle(model)
                 save(view, to: folder.appendingPathComponent("\(section.rawValue.lowercased())-\(name).png"))
             }

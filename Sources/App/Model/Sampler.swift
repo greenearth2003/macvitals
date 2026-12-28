@@ -6,6 +6,7 @@ final class Sampler: @unchecked Sendable {
     let queue = DispatchQueue(label: "macvitals.sampler", qos: .utility)
     private var timer: DispatchSourceTimer?
     private var tick = 0
+    private var last = 0.0, measured = [Double](repeating: 0, count: 16)     // when, by the bit of each S_ value
 
     /// What to measure, and how often. Smaller views need less, so they cost less.
     struct Demand: Equatable { var what = S_CPU | S_TEMP_CPU, seconds = 5.0 }
@@ -33,6 +34,8 @@ final class Sampler: @unchecked Sendable {
 
     private func sample() {
         vitals_sample(Int32(demand.what))
+        last = ProcessInfo.processInfo.systemUptime
+        for bit in 0..<16 where demand.what & (1 << bit) != 0 { measured[bit] = last }
         tick += 1
         let snapshot = read(), what = demand.what, deliver = deliver
         DispatchQueue.main.async { deliver?(snapshot, what, nil) }
@@ -46,12 +49,15 @@ final class Sampler: @unchecked Sendable {
     func setDemand(_ new: Demand) {
         queue.async { [self] in
             guard new != demand else { return }
-            let added = new.what & ~demand.what & ~S_PROCS
+            // What was measured a moment ago can wait for the next round, so moving the pointer over the tabs costs nothing.
+            let now = ProcessInfo.processInfo.systemUptime
+            let missing = (0..<16).filter { now - measured[$0] > new.seconds }.reduce(0) { $0 | 1 << $1 } & new.what & ~demand.what
+            let added = missing & ~S_PROCS
             demand = new
             guard timer != nil else { return }
             // Rates and loads need two readings: take the first now and the second shortly after.
             if added != 0 { vitals_sample(Int32(added)) }
-            schedule(in: added != 0 ? 0.4 : new.what & S_PROCS != 0 ? 0 : new.seconds)
+            schedule(in: added != 0 ? 0.4 : missing != 0 ? 0 : max(0, last + new.seconds - now))
         }
     }
 
@@ -111,7 +117,7 @@ final class Sampler: @unchecked Sendable {
                 SensorReading(id: i, name: String(cString: c.name), now: some(c.now), max: some(c.max), warn: c.warn, crit: c.crit, stale: c.stale)
             }
         }
-        if demand.what & S_PORTS != 0 { s.ports = Self.readPorts() }
+        if demand.what & S_PORTS != 0 || tick == 1 { s.ports = Self.readPorts() }     // everything was measured once at launch
         if demand.what & S_PROCS != 0 { s.processes = withUnsafeBytes(of: &procs) { raw in
             let list = raw.bindMemory(to: Proc.self)
             return (0..<Int(nprocs)).map {
@@ -127,7 +133,7 @@ final class Sampler: @unchecked Sendable {
         func text<T>(_ chars: T) -> String { withUnsafeBytes(of: chars) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) } }
         var found = withUnsafeBytes(of: &ports) { raw in
             raw.bindMemory(to: Port.self).prefix(Int(nports)).map { p in
-                PortReading(id: p.id, name: text(p.name), place: text(p.place),
+                PortReading(id: p.id, name: text(p.name), place: text(p.place), link: text(p.link),
                             magsafe: p.magsafe, connected: p.connected, wet: p.wet, waiting: p.waiting, charging: p.charging,
                             toDevice: p.connected && p.out_w >= 0 ? .init(watts: p.out_w, volts: p.out_v, amps: p.out_a) : nil,
                             fromCharger: p.charging && p.in_w >= 0 ? .init(watts: p.in_w, volts: p.in_v, amps: p.in_a) : nil,

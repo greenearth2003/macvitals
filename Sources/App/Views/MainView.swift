@@ -2,7 +2,7 @@ import SwiftUI
 
 struct MainView: View {
     @EnvironmentObject private var model: Model
-    @EnvironmentObject private var feed: Feed
+    @EnvironmentObject private var pages: Pages
     @EnvironmentObject private var floating: FloatingWindow
     @EnvironmentObject private var alerts: HeatAlerts
     @EnvironmentObject private var guide: Guide
@@ -16,24 +16,12 @@ struct MainView: View {
             if !model.mainOpen {
                 Spacer()
             } else if model.supported {
-                ScrollViewReader { scroll in ScrollView {
-                    Group {
-                        switch model.section {
-                        case .overview: OverviewView()
-                        case .battery: BatteryView()
-                        case .ports: PortsView()
-                        case .processes: ProcessesView()
-                        }
+                ZStack {
+                    ForEach(Pages.Section.allCases.filter(pages.built.contains)) { section in
+                        Page(section: section, shown: section == pages.current).environmentObject(pages.feed(section))
                     }
-                    .padding(.horizontal, 20).padding(.bottom, 20).padding(.top, 4)
-                    .transition(.opacity)
                 }
-                .id(model.section)
-                .onChange(of: guide.step) { if guide.step == .battery, model.section == .battery { scroll.scrollTo(GuideTarget.forecast, anchor: .center) } }
-                .onChange(of: model.section) {
-                    guard guide.step == .battery else { return }
-                    DispatchQueue.main.async { scroll.scrollTo(GuideTarget.forecast, anchor: .center) }
-                } }
+                .overlay { Veil(shown: pages.current) }
             } else {
                 ContentUnavailableView(tr("This Mac is not supported"), systemImage: "cpu", description: Text(tr("MacVitals needs Apple Silicon."))).frame(maxHeight: .infinity)
             }
@@ -41,7 +29,7 @@ struct MainView: View {
         .ignoresSafeArea(edges: .top)
         .background(Color.page)
         .overlayPreferenceValue(GuideTargets.self) { targets in
-            if let step = guide.step { GuideView(step: step, targets: targets).ignoresSafeArea() }
+            if let step = guide.step { GuideView(step: step, targets: targets).environmentObject(pages.feed(.overview)).ignoresSafeArea() }
         }
     }
 
@@ -49,14 +37,12 @@ struct MainView: View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(model.chip).font(.system(size: 15, weight: .semibold))
-                if feed.now.ready {
-                    Text(tr("Up %@", Format.duration(Int(Date().timeIntervalSince(feed.now.boot) / 60)))).font(.system(size: 11)).monospacedDigit().foregroundStyle(Color.ink2)
-                }
+                Uptime().environmentObject(pages.feed(pages.current))
             }
             .padding(.leading, 64)   // beside the window buttons
             .frame(width: 200, alignment: .leading)
             Spacer()
-            SectionPicker(selection: $model.section)
+            SectionPicker()
             Spacer()
             HStack(spacing: 14) {
                 if warn, alerts.blocked {
@@ -92,38 +78,84 @@ struct MainView: View {
     }
 }
 
+private struct Uptime: View {
+    @EnvironmentObject private var feed: Feed
+    var body: some View {
+        if feed.now.ready {
+            Text(tr("Up %@", Format.duration(Int(Date().timeIntervalSince(feed.now.boot) / 60)))).font(.system(size: 11)).monospacedDigit().foregroundStyle(Color.ink2)
+        }
+    }
+}
+
+private struct Page: View {
+    @EnvironmentObject private var guide: Guide
+    let section: Pages.Section, shown: Bool
+
+    var body: some View {
+        ScrollViewReader { scroll in
+            ScrollView { Content(section: section).id(section).padding(.horizontal, 20).padding(.bottom, 20).padding(.top, 4) }
+                .onChange(of: shown ? guide.step : nil) { _, step in
+                    // What the guide points at has to be in sight.
+                    switch (step, section) {
+                    case (.battery, .battery): DispatchQueue.main.async { scroll.scrollTo(GuideTarget.forecast, anchor: .center) }
+                    case (.heat, .overview), (.ports, .ports): DispatchQueue.main.async { scroll.scrollTo(section, anchor: .top) }
+                    default: break
+                    }
+                }
+        }
+        .opacity(shown ? 1 : 0)
+        .disabled(!shown).allowsHitTesting(shown).accessibilityHidden(!shown)     // disabled: nor reached with the keyboard
+    }
+
+    /// Apart from the page, so that showing and hiding does not rebuild it.
+    private struct Content: View {
+        let section: Pages.Section
+        var body: some View {
+            switch section {
+            case .overview: OverviewView()
+            case .battery: BatteryView()
+            case .ports: PortsView()
+            case .processes: ProcessesView()
+            }
+        }
+    }
+}
+
 /// Tabs with a pill that slides to the selected section. Command-1 to 4 switch too.
-struct SectionPicker: View {
-    @Environment(\.calm) private var still
-    @Binding var selection: Model.Section
-    @Namespace private var pill
+private struct SectionPicker: View {
+    @EnvironmentObject private var pages: Pages
+
+    private struct Chosen: PreferenceKey {
+        static let defaultValue: Anchor<CGRect>? = nil
+        static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+    }
 
     var body: some View {
         HStack(spacing: 2) {
-            ForEach(Array(Model.Section.allCases.enumerated()), id: \.element) { i, section in
-                let chosen = section == selection
+            ForEach(Array(Pages.Section.allCases.enumerated()), id: \.element) { i, section in
+                let chosen = section == pages.current
                 Button {
-                    withAnimation(still ? nil : .page) { selection = section }
+                    pages.open(section)
                 } label: {
                     Label(section.title, systemImage: section.icon)
                         .font(.system(size: 13, weight: chosen ? .semibold : .medium))
                         .foregroundStyle(chosen ? Color.ink : .ink2)
                         .lineLimit(1).fixedSize()
                         .padding(.horizontal, 13).padding(.vertical, 7)
-                        .background {
-                            if chosen {
-                                Capsule().fill(Color.card).shadow(color: .black.opacity(0.12), radius: 3, y: 1).matchedGeometryEffect(id: "pill", in: pill)
-                            }
-                        }
                         .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)
+                .onHover { inside in if inside { pages.prepare(section) } else if pages.next == section { pages.prepare(nil) } }
                 .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
                 .accessibilityAddTraits(chosen ? .isSelected : [])
+                .anchorPreference(key: Chosen.self, value: .bounds) { chosen ? $0 : nil }
                 .guide(.tab(section))
             }
         }
         .padding(3)
+        .backgroundPreferenceValue(Chosen.self) { chosen in
+            GeometryReader { geo in if let chosen { Pill(frame: geo[chosen]) } }
+        }
         .background(Color.track, in: .capsule)
     }
 }

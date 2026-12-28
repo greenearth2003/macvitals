@@ -1,3 +1,4 @@
+import IOKit
 import SwiftUI
 
 /// Menu bar text, apart from the model so the menu bar redraws only when the text changes.
@@ -14,40 +15,16 @@ final class MenuTitle: ObservableObject {
 final class Feed: ObservableObject {
     @Published private(set) var now = Snapshot()
     private(set) var history = History()      // changes together with `now`
-    fileprivate func show(_ snapshot: Snapshot, _ past: History) {
+    func show(_ snapshot: Snapshot, _ past: History) {
         history = past
         now = snapshot
     }
 }
 
+/// The pages of the main window. A page is built when the pointer reaches its tab, before the click, and then kept:
+/// switching only fades it in. Hidden pages get no new data, so they cost nothing.
 @MainActor
-final class Model: ObservableObject {
-    @Published private(set) var battery: Battery?
-    @Published private(set) var supported = true
-    @Published var section = Section.overview { didSet { updateDemand() } }
-
-    enum Viewer { case main, menu, floating, pill }     // pill: the floating window at its compact size
-    private let mainFeed = Feed(), menuFeed = Feed(), floatingFeed = Feed()
-    func feed(_ viewer: Viewer) -> Feed {
-        switch viewer {
-        case .main: mainFeed
-        case .menu: menuFeed
-        case .floating, .pill: floatingFeed
-        }
-    }
-    /// False once the main window is closed, so its contents can be let go.
-    @Published var mainOpen = true
-    private var viewers: Set<Viewer> = []
-    private var latest = Snapshot(), latestHistory = History()
-
-    let chip: String
-    let menuTitle = MenuTitle(), alerts = HeatAlerts()
-    private var titleChanged = Date.distantPast
-    private let sampler = Sampler()
-    private var icons: [Int32: NSImage?] = [:]
-    /// Replaces process names in screenshots, so they never show what is running on this Mac.
-    static let demo = CommandLine.arguments.contains("--snapshot")
-
+final class Pages: ObservableObject {
     enum Section: String, CaseIterable, Identifiable {
         case overview = "Overview", battery = "Battery", ports = "Ports", processes = "Processes"
         var id: Self { self }
@@ -69,10 +46,77 @@ final class Model: ObservableObject {
         }
     }
 
+    @Published private(set) var current = Section.overview
+    @Published private(set) var built: Set<Section> = [.overview]
+    /// The page under the pointer. It is measured too, so that it opens with fresh numbers.
+    private(set) var next: Section?
+    private let feeds = Dictionary(uniqueKeysWithValues: Section.allCases.map { ($0, Feed()) })
+    fileprivate var changed: () -> Void = {}
+
+    func feed(_ page: Section) -> Feed { feeds[page]! }
+    var measured: Set<Section> { Set([current, next].compactMap { $0 }) }
+
+    func open(_ page: Section) {
+        guard page != current else { return }
+        guard built.contains(page) else {
+            built.insert(page)
+            return DispatchQueue.main.async { self.open(page) }      // built first, then faded in without a hitch
+        }
+        current = page
+        next = nil
+        changed()
+    }
+    func prepare(_ page: Section?) {
+        let page = page == current ? nil : page
+        guard page != next else { return }
+        next = page
+        if let page { built.insert(page) }
+        changed()
+    }
+    /// Lets go of the hidden pages: they would slow down resizing, and a closed window needs none.
+    func keepOnlyCurrent() {
+        if built != [current] { built = [current] }
+        if next != nil { next = nil; changed() }
+    }
+}
+
+@MainActor
+final class Model: ObservableObject {
+    @Published private(set) var battery: Battery?
+    @Published private(set) var supported = true
+    let pages = Pages()
+
+    enum Viewer { case main, menu, floating, pill }     // pill: the floating window at its compact size
+    private let menuFeed = Feed(), floatingFeed = Feed()
+    func feed(_ viewer: Viewer) -> Feed {
+        switch viewer {
+        case .main: pages.feed(pages.current)
+        case .menu: menuFeed
+        case .floating, .pill: floatingFeed
+        }
+    }
+    /// False once the main window is closed, so its contents can be let go.
+    @Published var mainOpen = true { didSet { if !mainOpen { pages.keepOnlyCurrent() } } }
+    private var viewers: Set<Viewer> = []
+    private var latest = Snapshot(), latestHistory = History()
+
+    let chip: String
+    private(set) var macName = ""      // "MacBook Air (13-inch, M4, 2025)"
+    let menuTitle = MenuTitle(), alerts = HeatAlerts()
+    private var titleChanged = Date.distantPast
+    private let sampler = Sampler()
+    private var icons: [Int32: NSImage?] = [:]
+    /// Replaces process names in screenshots, so they never show what is running on this Mac.
+    static let demo = CommandLine.arguments.contains("--snapshot")
+
     init() {
         var brand = [CChar](repeating: 0, count: 64), size = 64
         sysctlbyname("machdep.cpu.brand_string", &brand, &size, nil, 0)
         chip = String(cString: brand)
+        let product = IORegistryEntryFromPath(kIOMainPortDefault, "IODeviceTree:/product")
+        if let data = IORegistryEntryCreateCFProperty(product, "product-name" as CFString, nil, 0)?.takeRetainedValue() as? Data { macName = String(decoding: data.prefix { $0 != 0 }, as: UTF8.self) }
+        IOObjectRelease(product)
+        pages.changed = { [weak self] in self?.pagesChanged() }
         updateDemand()
         sampler.start(supported: { [weak self] in self?.supported = $0 }) { [weak self] snapshot, sampled, battery in
             self?.receive(snapshot, sampled, battery)
@@ -87,9 +131,11 @@ final class Model: ObservableObject {
     private func receive(_ snapshot: Snapshot, _ sampled: Int, _ battery: Battery?) {
         if let battery { self.battery = battery }
         guard snapshot.tick > latest.tick else { return }
-        let before = latest.ports
+        let before = latest
         latest = snapshot
-        latest.ports = snapshot.ports ?? before      // the page opens with the last known ports instead of nothing
+        // Pages open with what was last known instead of nothing.
+        latest.ports = snapshot.ports ?? before.ports
+        if sampled & S_PROCS == 0 { latest.processes = before.processes }
         if Self.demo {
             let names = ["Xcode", "Safari", "WindowServer", "Music", "kernel_task", "Mail", "Photos", "Finder", "Spotlight", "Terminal", "Notes", "Maps"]
             latest.processes = snapshot.processes.prefix(names.count).enumerated().map {
@@ -109,6 +155,12 @@ final class Model: ObservableObject {
             menuTitle.set(hot: alerts.hot)
         }
         for viewer in viewers { feed(viewer).show(latest, latestHistory) }
+        if viewers.contains(.main), let next = pages.next { pages.feed(next).show(latest, latestHistory) }
+    }
+
+    private func pagesChanged() {
+        updateDemand()
+        if latest.ready { for page in pages.measured { pages.feed(page).show(latest, latestHistory) } }
     }
 
     var hasBattery: Bool { !latest.ready || latest.batteryPercent != nil }
@@ -139,7 +191,7 @@ final class Model: ObservableObject {
         for viewer in viewers {
             let shown: Int = switch viewer {
             case .main where Self.demo: S_ALL     // no gaps in the charts of the screenshots
-            case .main: S_ALL & ~(section == .processes ? 0 : S_PROCS) & ~(section == .ports ? 0 : S_PORTS)
+            case .main: S_ALL & ~(pages.measured.contains(.processes) ? 0 : S_PROCS) & ~(pages.measured.contains(.ports) ? 0 : S_PORTS)
             case .menu: S_CPU | S_MEM | S_GPU | S_TEMP_CPU | S_THERMAL | S_BATTERY | S_PROCS
             case .floating: S_CPU | S_MEM | S_GPU | S_TEMP_CPU | S_THERMAL | S_BATTERY | S_NET | S_POWER
             case .pill: S_CPU | S_MEM | S_TEMP_CPU | S_THERMAL

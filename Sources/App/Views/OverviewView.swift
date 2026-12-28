@@ -7,17 +7,17 @@ struct OverviewView: View {
     var body: some View {
         VStack(spacing: 14) {
             HStack(spacing: 14) {
-                heat.entrance(0).guide(.heat)
+                heat.guide(.heat)
                 VStack(spacing: 14) {
-                    HStack(spacing: 14) { cpuTile.entrance(1); memoryTile.entrance(2) }
-                    HStack(spacing: 14) { gpuTile.entrance(3); batteryTile.entrance(4) }
-                    power.entrance(5)
+                    HStack(spacing: 14) { cpuTile; memoryTile }
+                    HStack(spacing: 14) { gpuTile; batteryTile }
+                    power
                 }
                 .frame(maxWidth: .infinity)
             }
             .frame(height: 320)
-            HStack(spacing: 14) { cpu.entrance(6); temperature.entrance(7) }.frame(height: 238)
-            HStack(spacing: 14) { memory.entrance(8); network.entrance(9); disk.entrance(10) }.frame(height: 188)
+            HStack(spacing: 14) { cpu; temperature }.frame(height: 238)
+            HStack(spacing: 14) { memory; network; disk }.frame(height: 188)
         }
     }
 

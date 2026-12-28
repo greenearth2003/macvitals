@@ -60,7 +60,7 @@ enum PowerSource: Int32 {
 struct PortReading: Identifiable, Equatable {
     struct Power: Equatable { var watts = 0.0, volts = 0.0, amps = 0.0 }
     let id: UInt64
-    let name: String, place: String
+    let name: String, place: String, link: String
     let magsafe: Bool, connected: Bool, wet: Bool, waiting: Bool, charging: Bool
     let toDevice: Power?, fromCharger: Power?
     let chargerWatts: Double?, chargerVolts: Double?
@@ -68,10 +68,18 @@ struct PortReading: Identifiable, Equatable {
     var devices: [DeviceReading] = []
 
     var used: Bool { connected || wet || waiting }
-    /// Where on the Mac it is, or "" if macOS uses a word that is not known here.
+    /// Where on the Mac it is, or "" if macOS does not say.
     var spot: String {
-        let words = place.split(separator: "-").map { ["left": tr("left"), "right": tr("right"), "front": tr("front"), "rear": tr("rear"), "back": tr("rear")][$0] }
-        return words.contains(nil) ? "" : words.compactMap(\.self).joined(separator: Language.isVietnamese ? ", " : " ")
+        switch place {
+        case "left": tr("left")
+        case "left, near screen": tr("left, near screen")
+        case "left, far from screen": tr("left, far from screen")
+        case "right": tr("right")
+        case "right, near screen": tr("right, near screen")
+        case "right, far from screen": tr("right, far from screen")
+        default:     // a Mac without a lid: words of macOS, such as "back-left"
+            place.split(separator: "-").compactMap { ["left": tr("left"), "right": tr("right"), "front": tr("front"), "rear": tr("rear"), "back": tr("rear")][$0] }.joined(separator: ", ")
+        }
     }
 }
 

@@ -66,11 +66,35 @@ static bool named(const char *want) {
     return !strcmp(all, want);
 }
 
+static bool placed(int port, const char *want) {
+    if (strcmp(ports[port].place, want)) printf("      got %s\n", ports[port].place);
+    return !strcmp(ports[port].place, want);
+}
+
 static void ports_are_numbered_from_one(void) {
-    have_ports((const char *[][3]){{"USB-C", "left-front", "1"}, {"USB-C", "left-rear", "2"}, {"MagSafe 3", "", "1"}}, 3);
-    check(named("MagSafe, USB-C 1, USB-C 2") && !strcmp(ports[1].place, "left-rear"), "MacBook Air: two USB-C ports, from the back to the front");
-    have_ports((const char *[][3]){{"HDMI", "", "1"}, {"USB-C", "right", "3"}, {"USB-C", "left-front", "1"}, {"MagSafe 3", "", "1"}, {"USB-C", "left-rear", "2"}}, 5);
-    check(named("MagSafe, USB-C 1, USB-C 2, USB-C 3, HDMI") && !strcmp(ports[3].place, "right"), "MacBook Pro: three USB-C ports and HDMI, left before right");
+    // Next to the screen comes first, whatever macOS calls "front".
+    lid = true;
+    have_ports((const char *[][3]){{"USB-C", "left-rear", "2"}, {"USB-C", "left-front", "1"}, {"MagSafe 3", "", "1"}}, 3);
+    check(named("MagSafe, USB-C 1, USB-C 2") && ports[1].number == 1, "MacBook Air: the port next to the screen is USB-C 1");
+    place_ports();
+    check(placed(0, "left") && placed(1, "left, near screen") && placed(2, "left, far from screen"), "and says so");
+    have_ports((const char *[][3]){{"HDMI", "", "1"}, {"USB-C", "right", "3"}, {"USB-C", "left-rear", "2"}, {"MagSafe 3", "", "1"}, {"USB-C", "left-front", "1"}}, 5);
+    check(named("MagSafe, USB-C 1, USB-C 2, USB-C 3, HDMI") && ports[1].number == 1 && ports[2].number == 2, "MacBook Pro: three USB-C ports and HDMI");
+    place_ports();
+    check(placed(1, "left, near screen") && placed(2, "left, far from screen") && placed(3, "right") && placed(4, "right"), "MacBook Pro: where they are");
+    place_ports();
+    check(placed(1, "left, near screen") && placed(3, "right"), "asking twice changes nothing");
+    Port near = {.type = "USB-C", .link = "USB 3", .number = 2}, far = {.type = "USB-C", .link = "USB 2", .number = 1};
+    check(rank(&near) < rank(&far), "MacBook Neo: the USB 3 port comes before the USB 2 port");
+    have_ports((const char *[][3]){{"USB-C", "", "3"}, {"USB-C", "", "1"}, {"USB-C", "", "2"}}, 3);
+    place_ports();
+    check(placed(0, "left, near screen") && placed(1, "left, far from screen") && placed(2, "right"), "MacBook Pro without places from macOS");
+    have_ports((const char *[][3]){{"USB-C", "right-front", "1"}, {"USB-C", "left-front", "2"}}, 2);
+    check(named("USB-C 1, USB-C 2") && strstr(ports[0].place, "left"), "left comes before right, whatever macOS counts");
+    lid = false;
+    have_ports((const char *[][3]){{"USB-C", "front-left", "1"}, {"USB-C", "back-right", "3"}, {"USB-C", "back-left", "2"}}, 3);
+    place_ports();
+    check(placed(0, "back-left") && placed(1, "back-right") && placed(2, "front-left"), "a Mac without a lid: the back first, in the words of macOS");
     have_ports((const char *[][3]){{"USB-A", "", "2"}, {"USB-C", "", "3"}, {"USB-C", "", "1"}, {"USB-A", "", "1"}, {"USB-C", "", "2"}, {"SD Card", "", "1"}, {"HDMI", "", "1"}}, 7);
     check(named("USB-C 1, USB-C 2, USB-C 3, USB-A 1, USB-A 2, HDMI, SD Card"), "no places known: in the order of macOS");
     have_ports((const char *[][3]){{"USB-C", "", "1"}}, 1);
