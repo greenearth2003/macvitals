@@ -7,13 +7,16 @@ struct MacVitalsApp: App {
     var body: some Scene {
         // The model is passed on, not observed here: observing it would rebuild every scene on each sample.
         Window("MacVitals", id: "main") {
-            MainView().environmentObject(delegate.model).environmentObject(delegate.model.alerts).environmentObject(delegate.model.feed(.main)).environmentObject(delegate.floating).readsCalm().followsPreferences()
+            MainView().environmentObject(delegate.model).environmentObject(delegate.model.alerts).environmentObject(delegate.guide).environmentObject(delegate.model.feed(.main)).environmentObject(delegate.floating).readsCalm().followsPreferences()
                 .frame(minWidth: 960, minHeight: 620)
                 .onAppear { delegate.windowReady() }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1120, height: 850)
-        .commands { FloatingCommands(floating: delegate.floating) }
+        .commands {
+            FloatingCommands(floating: delegate.floating)
+            GuideCommands(guide: delegate.guide)
+        }
 
         MenuBarExtra {
             MenuBarPanel().environmentObject(delegate.model.feed(.menu)).environmentObject(delegate.floating).readsCalm().followsPreferences()

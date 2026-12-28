@@ -1,0 +1,40 @@
+import SwiftUI
+
+/// The tour shown the first time the app opens. It points at the real window, and some steps wait for a click there.
+@MainActor
+final class Guide: ObservableObject {
+    static let key = "guideSeen"
+    static var seen: Bool { UserDefaults.standard.bool(forKey: key) }
+
+    enum Step: Int, CaseIterable { case welcome, heat, battery, ports, floating, alerts, finish }
+    /// nil while the tour is closed. Kept here and not in a view, because switching the language rebuilds the views.
+    @Published private(set) var step: Step?
+    /// Called when the tour ends or is skipped.
+    var closed: () -> Void = {}
+
+    func open() { step = .welcome }
+    func next() {
+        guard let step else { return }
+        if let following = Step(rawValue: step.rawValue + 1) { self.step = following } else { close() }
+    }
+    func back() { step = step.flatMap { Step(rawValue: $0.rawValue - 1) } ?? step }
+    func close() {
+        guard step != nil else { return }
+        step = nil
+        UserDefaults.standard.set(true, forKey: Self.key)
+        closed()
+    }
+}
+
+/// Parts of the window that the tour points at.
+enum GuideTarget: Hashable { case heat, tab(Model.Section), forecast, ports, floating, settings }
+
+struct GuideTargets: PreferenceKey {
+    static let defaultValue: [GuideTarget: Anchor<CGRect>] = [:]
+    static func reduce(value: inout [GuideTarget: Anchor<CGRect>], nextValue: () -> [GuideTarget: Anchor<CGRect>]) { value.merge(nextValue()) { $1 } }
+}
+extension View {
+    func guide(_ target: GuideTarget) -> some View {
+        id(target).anchorPreference(key: GuideTargets.self, value: .bounds) { [target: $0] }
+    }
+}

@@ -12,8 +12,6 @@ struct SettingsView: View {
     @AppStorage(TemperatureUnit.key) private var unit = TemperatureUnit.celsius
     @AppStorage("menuBar") private var menuBar = "both"
     @AppStorage("interval") private var interval = 2.0
-    @State private var atLogin = SMAppService.mainApp.status == .enabled
-    @State private var problem: String?
 
     var body: some View {
         Form {
@@ -68,22 +66,31 @@ struct SettingsView: View {
                     Button(tr("Open System Settings")) { HeatAlerts.openSystemSettings() }
                 }
             }
-            Toggle(tr("Open at login"), isOn: $atLogin).onChange(of: atLogin) { _, on in
-                guard on != (SMAppService.mainApp.status == .enabled) else { return }
-                do {
-                    if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-                    problem = nil
-                } catch {
-                    problem = tr("macOS refused: %@", error.localizedDescription)
-                    atLogin = SMAppService.mainApp.status == .enabled
-                }
-            }
-            if let problem { Text(problem).font(.callout).foregroundStyle(Color.critical) }
+            LoginToggle()
             Text(tr("Leave it running and it records battery readings every 30 minutes, which improves the wear estimate. They stay on this Mac."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .formStyle(.grouped).frame(width: 420)
         .onAppear { if warn { alerts.askPermission() } }
+    }
+}
+
+struct LoginToggle: View {
+    @State private var atLogin = SMAppService.mainApp.status == .enabled
+    @State private var problem: String?
+
+    var body: some View {
+        Toggle(tr("Open at login"), isOn: $atLogin).onChange(of: atLogin) { _, on in
+            guard on != (SMAppService.mainApp.status == .enabled) else { return }
+            do {
+                if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+                problem = nil
+            } catch {
+                problem = tr("macOS refused: %@", error.localizedDescription)
+                atLogin = SMAppService.mainApp.status == .enabled
+            }
+        }
+        if let problem { Text(problem).font(.callout).foregroundStyle(Color.critical) }
     }
 }
 

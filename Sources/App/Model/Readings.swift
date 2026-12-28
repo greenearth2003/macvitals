@@ -57,6 +57,79 @@ enum PowerSource: Int32 {
     }
 }
 
+struct PortReading: Identifiable, Equatable {
+    struct Power: Equatable { var watts = 0.0, volts = 0.0, amps = 0.0 }
+    let id: UInt64
+    let type: String, place: String, number: Int
+    let magsafe: Bool, connected: Bool, wet: Bool, waiting: Bool, charging: Bool
+    let toDevice: Power?, fromCharger: Power?
+    let chargerWatts: Double?, chargerVolts: Double?
+    let read: Double?, write: Double?     // bytes per second into and out of the Mac
+    var devices: [DeviceReading] = []
+
+    var used: Bool { connected || wet || waiting }
+    var title: String {
+        switch place {
+        case _ where magsafe: type
+        case "left-rear": type + ", " + tr("left rear")
+        case "left-front": type + ", " + tr("left front")
+        case "right-rear": type + ", " + tr("right rear")
+        case "right-front": type + ", " + tr("right front")
+        case "left": type + ", " + tr("left")
+        case "right": type + ", " + tr("right")
+        default: "\(type) \(number)"
+        }
+    }
+}
+
+struct DeviceReading: Identifiable, Equatable {
+    let id: UInt64
+    let kind: DeviceKind
+    let name: String, maker: String
+    let depth: Int
+    let link: Double?                     // bits per second
+    let read: Double?, write: Double?     // bytes per second
+    let screen: String?                   // "1920 × 1080, 75 Hz"
+
+    var kindName: String {
+        switch kind {
+        case DEVICE_CHARGER: tr("Charger")
+        case DEVICE_DISPLAY: tr("Display")
+        case DEVICE_HUB: tr("Hub")
+        case DEVICE_STORAGE: tr("Storage")
+        case DEVICE_CAMERA: tr("Camera")
+        case DEVICE_PHONE: tr("Phone or camera")
+        case DEVICE_PRINTER: tr("Printer")
+        case DEVICE_NETWORK: tr("Network adapter")
+        case DEVICE_AUDIO: tr("Audio device")
+        case DEVICE_KEYBOARD: tr("Keyboard")
+        case DEVICE_MOUSE: tr("Mouse")
+        case DEVICE_INPUT: tr("Input device")
+        case DEVICE_ADAPTER: tr("Video adapter")
+        case DEVICE_THUNDERBOLT: tr("Thunderbolt or USB4 device")
+        default: tr("Unknown device")
+        }
+    }
+    var icon: String {
+        switch kind {
+        case DEVICE_CHARGER: "powerplug.fill"
+        case DEVICE_DISPLAY: "display"
+        case DEVICE_HUB: "point.3.connected.trianglepath.dotted"
+        case DEVICE_STORAGE: "externaldrive.fill"
+        case DEVICE_CAMERA: "web.camera.fill"
+        case DEVICE_PHONE: "iphone"
+        case DEVICE_PRINTER: "printer.fill"
+        case DEVICE_NETWORK: "network"
+        case DEVICE_AUDIO: "headphones"
+        case DEVICE_KEYBOARD: "keyboard.fill"
+        case DEVICE_MOUSE: "computermouse.fill"
+        case DEVICE_INPUT: "hand.tap.fill"
+        case DEVICE_THUNDERBOLT: "bolt.horizontal.fill"
+        default: "cable.connector"
+        }
+    }
+}
+
 struct Snapshot {
     var tick = 0
     var cores: [Double] = []
@@ -78,6 +151,7 @@ struct Snapshot {
     var thermal = -1
     var sensors: [SensorReading] = []
     var processes: [ProcessRow] = []
+    var ports: [PortReading] = []
     var boot = Date()
 
     var memUsed: Double { memApp + memWired + memCompressed }
@@ -90,6 +164,9 @@ struct History {
     static let capacity = 90
     var cpu: [Double] = [], gpu: [Double] = [], cpuTemp: [Double] = [], batteryTemp: [Double] = [], power: [Double] = []
     var netIn: [Double] = [], netOut: [Double] = [], diskRead: [Double] = [], diskWrite: [Double] = []
+
+    struct PortTraces { var power: [Double] = [], read: [Double] = [], write: [Double] = [] }
+    var ports: [UInt64: PortTraces] = [:]
 
     /// `sampled` says what was measured; the rest gets a gap (NaN) instead of an invented value.
     mutating func append(_ s: Snapshot, sampled: Int) {
@@ -107,6 +184,12 @@ struct History {
         push(&netOut, s.netOut, S_NET)
         push(&diskRead, s.diskRead, S_DISK)
         push(&diskWrite, s.diskWrite, S_DISK)
+        for id in Set(ports.keys).union(s.ports.map(\.id)) {
+            let port = s.ports.first { $0.id == id }
+            push(&ports[id, default: PortTraces()].power, port?.fromCharger?.watts ?? port?.toDevice?.watts ?? 0, S_PORTS)
+            push(&ports[id, default: PortTraces()].read, port?.read ?? 0, S_PORTS)
+            push(&ports[id, default: PortTraces()].write, port?.write ?? 0, S_PORTS)
+        }
     }
 }
 

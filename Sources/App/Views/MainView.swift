@@ -5,6 +5,7 @@ struct MainView: View {
     @EnvironmentObject private var feed: Feed
     @EnvironmentObject private var floating: FloatingWindow
     @EnvironmentObject private var alerts: HeatAlerts
+    @EnvironmentObject private var guide: Guide
     @Environment(\.colorScheme) private var scheme
     @AppStorage(Look.key) private var look = Look.system
     @AppStorage(HeatAlerts.key) private var warn = true
@@ -15,11 +16,12 @@ struct MainView: View {
             if !model.mainOpen {
                 Spacer()
             } else if model.supported {
-                ScrollView {
+                ScrollViewReader { scroll in ScrollView {
                     Group {
                         switch model.section {
                         case .overview: OverviewView()
                         case .battery: BatteryView()
+                        case .ports: PortsView()
                         case .processes: ProcessesView()
                         }
                     }
@@ -27,12 +29,20 @@ struct MainView: View {
                     .transition(.opacity)
                 }
                 .id(model.section)
+                .onChange(of: guide.step) { if guide.step == .battery, model.section == .battery { scroll.scrollTo(GuideTarget.forecast, anchor: .center) } }
+                .onChange(of: model.section) {
+                    guard guide.step == .battery else { return }
+                    DispatchQueue.main.async { scroll.scrollTo(GuideTarget.forecast, anchor: .center) }
+                } }
             } else {
                 ContentUnavailableView(tr("This Mac is not supported"), systemImage: "cpu", description: Text(tr("MacVitals needs Apple Silicon."))).frame(maxHeight: .infinity)
             }
         }
         .ignoresSafeArea(edges: .top)
         .background(Color.page)
+        .overlayPreferenceValue(GuideTargets.self) { targets in
+            if let step = guide.step { GuideView(step: step, targets: targets).ignoresSafeArea() }
+        }
     }
 
     private var header: some View {
@@ -44,7 +54,7 @@ struct MainView: View {
                 }
             }
             .padding(.leading, 64)   // beside the window buttons
-            .frame(width: 230, alignment: .leading)
+            .frame(width: 200, alignment: .leading)
             Spacer()
             SectionPicker(selection: $model.section)
             Spacer()
@@ -56,7 +66,7 @@ struct MainView: View {
                 }
                 Button { floating.toggle() } label: { Image(systemName: floating.shown ? "pip.fill" : "pip").font(.system(size: 14)) }
                     .help(floating.shown ? tr("Hide the floating window (⇧⌘F)") : tr("Keep the key numbers in a small window above other apps (⇧⌘F)"))
-                    .accessibilityLabel(tr("Floating window"))
+                    .accessibilityLabel(tr("Floating window")).guide(.floating)
                 Button {
                     Language.other.apply()
                     model.updateMenuTitle()
@@ -72,17 +82,17 @@ struct MainView: View {
                 } label: { Image(systemName: scheme == .dark ? "sun.max" : "moon").font(.system(size: 14)) }
                     .help(scheme == .dark ? tr("Switch to light. Settings can follow macOS again.") : tr("Switch to dark. Settings can follow macOS again."))
                     .accessibilityLabel(scheme == .dark ? tr("Switch to light") : tr("Switch to dark"))
-                SettingsLink { Image(systemName: "gearshape").font(.system(size: 14)) }.help(tr("Settings")).accessibilityLabel(tr("Settings"))
+                SettingsLink { Image(systemName: "gearshape").font(.system(size: 14)) }.help(tr("Settings")).accessibilityLabel(tr("Settings")).guide(.settings)
             }
             .buttonStyle(.borderless)
-            .frame(width: 230, alignment: .trailing)
+            .frame(width: 200, alignment: .trailing)
         }
         .padding(.horizontal, 20).padding(.top, 9).padding(.bottom, 11)
         .ignoresSafeArea(edges: .top)
     }
 }
 
-/// Tabs with a pill that slides to the selected section. Command-1 to 3 switch too.
+/// Tabs with a pill that slides to the selected section. Command-1 to 4 switch too.
 struct SectionPicker: View {
     @Environment(\.calm) private var still
     @Binding var selection: Model.Section
@@ -98,7 +108,8 @@ struct SectionPicker: View {
                     Label(section.title, systemImage: section.icon)
                         .font(.system(size: 13, weight: chosen ? .semibold : .medium))
                         .foregroundStyle(chosen ? Color.ink : .ink2)
-                        .padding(.horizontal, 14).padding(.vertical, 7)
+                        .lineLimit(1).fixedSize()
+                        .padding(.horizontal, 13).padding(.vertical, 7)
                         .background {
                             if chosen {
                                 Capsule().fill(Color.card).shadow(color: .black.opacity(0.12), radius: 3, y: 1).matchedGeometryEffect(id: "pill", in: pill)
@@ -109,6 +120,7 @@ struct SectionPicker: View {
                 .buttonStyle(.plain)
                 .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
                 .accessibilityAddTraits(chosen ? .isSelected : [])
+                .guide(.tab(section))
             }
         }
         .padding(3)

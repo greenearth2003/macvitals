@@ -5,6 +5,7 @@ extension AppDelegate {
     func snapshot(to folder: URL) async {
         guard let window = NSApp.windows.first(where: { $0.canBecomeMain }), let view = window.contentView else { return NSApp.terminate(nil) }
         window.setContentSize(NSSize(width: 1120, height: 850))
+        model.section = .ports      // the ports are measured only on their own page, and their charts need some history
         try? await Task.sleep(for: .seconds(40))
         for (name, look) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             NSApp.appearance = NSAppearance(named: look)

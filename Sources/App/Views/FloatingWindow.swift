@@ -146,7 +146,7 @@ final class FloatingWindow: NSObject, ObservableObject, NSWindowDelegate {
 
 struct FloatingCommands: Commands {
     @ObservedObject var floating: FloatingWindow
-    @AppStorage(Language.key) private var language = Language.system      // redraws the menu when it changes
+    @ObservedObject private var language = LanguageChange.shared
     var body: some Commands {
         CommandGroup(before: .windowArrangement) {
             Button(floating.shown ? tr("Hide Floating Window") : tr("Show Floating Window")) { floating.toggle() }.keyboardShortcut("f", modifiers: [.command, .shift])

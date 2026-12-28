@@ -1,6 +1,7 @@
 // macvitals - terminal view.
 
 #include "battery.h"
+#include "ports.h"
 #include "vitals.h"
 
 #include <locale.h>
@@ -21,11 +22,10 @@ typedef struct { float v[HIST]; int n; } History;
 static History h_cpu, h_temp, h_in, h_out, h_read, h_write;
 static bool by_memory;
 
-static double now_s(void) { return clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1e9; }
 static void push(History *h, double v) { h->v[h->n++ % HIST] = v < 0 ? 0 : v; }
 
 static void sample(void) {
-    vitals_sample(S_ALL);
+    vitals_sample(S_ALL & ~S_PORTS);
     push(&h_cpu, vitals.cpu);
     push(&h_temp, fmax(sensors[T_PCPU].now, sensors[T_ECPU].now));
     push(&h_in, vitals.net_in);
@@ -395,11 +395,12 @@ static bool handle_key(char k) {  // true if the screen needs a redraw
 }
 
 int main(int argc, char **argv) {
-    bool once = false, dump = false, battery = false;
+    bool once = false, dump = false, battery = false, plugged = false;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--once")) once = true;
         else if (!strcmp(argv[i], "--sensors")) dump = true;
         else if (!strcmp(argv[i], "--battery")) battery = true;
+        else if (!strcmp(argv[i], "--ports")) plugged = true;
         else if (!strcmp(argv[i], "--since") && i + 1 < argc) {
             int year, month;
             if (sscanf(argv[++i], "%d-%d", &year, &month) != 2 || !wear_set_since(year, month, 1))
@@ -410,11 +411,12 @@ int main(int argc, char **argv) {
         else {
             bool help = !strcmp(argv[i], "-h") || !strcmp(argv[i], "--help");
             fprintf(help ? stdout : stderr,
-                    "usage: macvitals [-i seconds] [--once] [--battery [--since YYYY-MM]] [--sensors]\n"
+                    "usage: macvitals [-i seconds] [--once] [--battery [--since YYYY-MM]] [--ports] [--sensors]\n"
                     "  -i N       refresh interval, 1-10 seconds (default 2)\n"
                     "  --once     print one snapshot and exit\n"
                     "  --battery  battery health and wear estimate\n"
                     "  --since    month this battery entered service; remembered\n"
+                    "  --ports    what is plugged in, the power through each port and its data rate\n"
                     "  --sensors  list every raw SMC temperature sensor\n"
                     "keys: q quit, c sort by CPU, m sort by memory, +/- interval, p pause\n");
             return help ? 0 : 2;
@@ -424,6 +426,7 @@ int main(int argc, char **argv) {
     if (!vitals_open()) return fputs("macvitals: needs a Mac with Apple Silicon\n", stderr), 1;
     if (dump) return vitals_list_sensors();
     if (battery) return wear_log(), wear_report(), 0;
+    if (plugged) return sleep(1), ports_sample(), ports_report(), 0;
 
     if (once || !isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)) {
         sleep(1);

@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// Owns the C core. Everything that touches its global state runs on `queue`.
@@ -110,6 +111,7 @@ final class Sampler: @unchecked Sendable {
                 SensorReading(id: i, name: String(cString: c.name), now: some(c.now), max: some(c.max), warn: c.warn, crit: c.crit, stale: c.stale)
             }
         }
+        if demand.what & S_PORTS != 0 { s.ports = Self.readPorts() }
         if demand.what & S_PROCS != 0 { s.processes = withUnsafeBytes(of: &procs) { raw in
             let list = raw.bindMemory(to: Proc.self)
             return (0..<Int(nprocs)).map {
@@ -117,5 +119,35 @@ final class Sampler: @unchecked Sendable {
             }
         } }
         return s
+    }
+
+    private static func readPorts() -> [PortReading] {
+        func some(_ v: Double) -> Double? { v < 0 ? nil : v }
+        // C arrays arrive as tuples.
+        func text<T>(_ chars: T) -> String { withUnsafeBytes(of: chars) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) } }
+        var found = withUnsafeBytes(of: &ports) { raw in
+            raw.bindMemory(to: Port.self).prefix(Int(nports)).map { p in
+                PortReading(id: p.id, type: text(p.type), place: text(p.place), number: Int(p.number),
+                            magsafe: p.magsafe, connected: p.connected, wet: p.wet, waiting: p.waiting, charging: p.charging,
+                            toDevice: p.connected && p.out_w >= 0 ? .init(watts: p.out_w, volts: p.out_v, amps: p.out_a) : nil,
+                            fromCharger: p.charging && p.in_w >= 0 ? .init(watts: p.in_w, volts: p.in_v, amps: p.in_a) : nil,
+                            chargerWatts: some(p.in_max_w), chargerVolts: some(p.in_max_v), read: some(p.in), write: some(p.out))
+            }
+        }
+        withUnsafeBytes(of: &port_devices) { raw in
+            for d in raw.bindMemory(to: PortDevice.self).prefix(Int(nport_devices)) where found.indices.contains(Int(d.port)) {
+                found[Int(d.port)].devices.append(DeviceReading(id: d.id, kind: d.kind, name: text(d.name), maker: text(d.maker), depth: Int(d.depth), link: some(d.link),
+                                                                read: some(d.in), write: some(d.out), screen: d.kind == DEVICE_DISPLAY ? screen(model: d.product) : nil))
+            }
+        }
+        return found
+    }
+
+    private static func screen(model: Int64) -> String? {
+        var ids = [CGDirectDisplayID](repeating: 0, count: 16), count: UInt32 = 0
+        CGGetOnlineDisplayList(16, &ids, &count)
+        guard let id = ids.prefix(Int(count)).first(where: { Int64(CGDisplayModelNumber($0)) == model }), let mode = CGDisplayCopyDisplayMode(id) else { return nil }
+        let size = "\(mode.pixelWidth) × \(mode.pixelHeight)"
+        return mode.refreshRate > 0 ? size + fmt(", %.0f Hz", mode.refreshRate) : size
     }
 }

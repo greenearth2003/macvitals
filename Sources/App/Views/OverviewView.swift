@@ -7,7 +7,7 @@ struct OverviewView: View {
     var body: some View {
         VStack(spacing: 14) {
             HStack(spacing: 14) {
-                heat.entrance(0)
+                heat.entrance(0).guide(.heat)
                 VStack(spacing: 14) {
                     HStack(spacing: 14) { cpuTile.entrance(1); memoryTile.entrance(2) }
                     HStack(spacing: 14) { gpuTile.entrance(3); batteryTile.entrance(4) }

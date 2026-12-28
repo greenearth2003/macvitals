@@ -18,19 +18,24 @@ final class HeatAlerts: NSObject, ObservableObject, UNUserNotificationCenterDele
     nonisolated static let cpuLimit = Limit(key: "heatLimitCPU", standard: 90, range: 60...105)
     nonisolated static let batteryLimit = Limit(key: "heatLimitBattery", standard: 45, range: 30...60)
 
-    /// True when macOS will not show our notifications.
-    @Published private(set) var blocked = false
+    /// Whether macOS shows our notifications; nil until it has asked the user.
+    @Published private(set) var allowed: Bool?
+    var blocked: Bool { allowed == false }
     private var cpu = HeatAlarm(cooling: 8), battery = HeatAlarm(cooling: 3)
 
     func start() {
         UNUserNotificationCenter.current().delegate = self
-        if Self.enabled { askPermission() }
+        readPermission()
         // The user may have come back from System Settings.
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            UNUserNotificationCenter.current().getNotificationSettings { settings in
-                let denied = settings.authorizationStatus == .denied
-                DispatchQueue.main.async { if self?.blocked != denied { self?.blocked = denied } }
-            }
+            DispatchQueue.main.async { self?.readPermission() }
+        }
+    }
+
+    private func readPermission() {
+        UNUserNotificationCenter.current().getNotificationSettings { [weak self] settings in
+            let allowed: Bool? = settings.authorizationStatus == .notDetermined ? nil : settings.authorizationStatus != .denied
+            DispatchQueue.main.async { if self?.allowed != allowed { self?.allowed = allowed } }
         }
     }
 
@@ -39,7 +44,7 @@ final class HeatAlerts: NSObject, ObservableObject, UNUserNotificationCenterDele
         guard !Model.demo else { return }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { [weak self] granted, error in
             if let error { fputs("MacVitals: no permission for notifications: \(error.localizedDescription)\n", stderr) }
-            DispatchQueue.main.async { self?.blocked = !granted }
+            DispatchQueue.main.async { self?.allowed = granted }
         }
     }
 

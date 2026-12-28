@@ -5,7 +5,7 @@ CFLAGS  ?= -O2 -Wall -Wextra
 CC      := clang
 B       := build
 APP     := $(B)/MacVitals.app
-CORE    := $(B)/vitals.o $(B)/battery.o
+CORE    := $(B)/vitals.o $(B)/smc.o $(B)/ports.o $(B)/battery.o
 HEADERS := $(wildcard Sources/Core/*.h)
 SWIFT   := $(wildcard Sources/App/*.swift Sources/App/*/*.swift)
 WORDS   := Resources/vi.lproj/Localizable.strings
@@ -54,13 +54,15 @@ $(APP)/Contents/_CodeSignature: $(B)/app.bin Resources/Info.plist Resources/AppI
 	codesign --force --sign - --requirements '=designated => identifier "io.github.greenearth2003.macvitals"' $(APP)
 	@touch $@
 
-test: $(B)/battery_test $(B)/heat_alarm_test $(B)/translation_test
+test: $(B)/battery_test $(B)/ports_test $(B)/heat_alarm_test $(B)/translation_test
 	$(B)/battery_test
+	$(B)/ports_test
 	$(B)/heat_alarm_test
 	$(B)/translation_test Sources/App $(WORDS)
 
-$(B)/battery_test: Tests/battery_test.c Sources/Core/battery.c $(B)/vitals.o $(HEADERS)
-	$(CC) $(CFLAGS) -mmacosx-version-min=$(MACOS) -ISources/Core $< $(B)/vitals.o -o $@ $(LIBS) -Wl,-weak-lIOReport
+# These include the file that they test, so its own object is left out.
+$(B)/%_test: Tests/%_test.c Sources/Core/%.c $(CORE) $(HEADERS)
+	$(CC) $(CFLAGS) -mmacosx-version-min=$(MACOS) -ISources/Core $< $(filter-out $(B)/$*.o,$(filter %.o,$^)) -o $@ $(LIBS) -Wl,-weak-lIOReport
 
 $(B)/heat_alarm_test: Tests/heat_alarm_test.swift Sources/App/Model/HeatAlarm.swift $(OVERLAY)
 	@mkdir -p $(B)

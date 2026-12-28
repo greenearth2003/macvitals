@@ -3,6 +3,7 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = Model()
+    let guide = Guide()
     lazy var floating = FloatingWindow(model: model)
     private var started = false
 
@@ -13,6 +14,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !Model.demo {
             Look.saved.apply()
             model.alerts.start()
+            // On the first launch the guide explains the alerts before macOS asks about them, which it does only once.
+            guide.closed = { [model] in if HeatAlerts.enabled { model.alerts.askPermission() } }
+            if Guide.seen { guide.closed() }
         }
         for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.willCloseNotification, NSWindow.didMiniaturizeNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -45,6 +49,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
             let folder = URL(fileURLWithPath: CommandLine.arguments[i + 1])
             Task { await snapshot(to: folder) }
+        } else if !Guide.seen, model.supported {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { withAnimation(.easeOut(duration: 0.3)) { self.guide.open() } }
         }
     }
 }

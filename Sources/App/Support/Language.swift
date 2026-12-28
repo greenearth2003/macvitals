@@ -41,7 +41,13 @@ enum Language: String, CaseIterable {
         // The menus that macOS supplies follow at the next launch.
         if self == .system { UserDefaults.standard.removeObject(forKey: "AppleLanguages") } else { UserDefaults.standard.set([rawValue], forKey: "AppleLanguages") }
         UserDefaults.standard.set(rawValue, forKey: Self.key)
+        LanguageChange.shared.objectWillChange.send()
     }
+}
+
+/// Redraws the menus after a switch. `@AppStorage`, which the windows use, does not do that in `Commands`.
+final class LanguageChange: ObservableObject {
+    static let shared = LanguageChange()
 }
 
 /// Translates a text of the user interface. With values, `key` is a format string.

@@ -49,12 +49,13 @@ final class Model: ObservableObject {
     static let demo = CommandLine.arguments.contains("--snapshot")
 
     enum Section: String, CaseIterable, Identifiable {
-        case overview = "Overview", battery = "Battery", processes = "Processes"
+        case overview = "Overview", battery = "Battery", ports = "Ports", processes = "Processes"
         var id: Self { self }
         var title: String {
             switch self {
             case .overview: tr("Overview")
             case .battery: tr("Battery")
+            case .ports: tr("Ports")
             case .processes: tr("Processes")
             }
         }
@@ -62,6 +63,7 @@ final class Model: ObservableObject {
             switch self {
             case .overview: "gauge.with.dots.needle.50percent"
             case .battery: "battery.75percent"
+            case .ports: "cable.connector"
             case .processes: "list.bullet.rectangle"
             }
         }
@@ -90,6 +92,11 @@ final class Model: ObservableObject {
             let names = ["Xcode", "Safari", "WindowServer", "Music", "kernel_task", "Mail", "Photos", "Finder", "Spotlight", "Terminal", "Notes", "Maps"]
             latest.processes = snapshot.processes.prefix(names.count).enumerated().map {
                 ProcessRow(id: Int32(400 + $0.offset * 37), name: names[$0.offset], cpu: $0.element.cpu, memory: $0.element.memory)
+            }
+        }
+        if Self.demo {      // nor what is plugged in
+            for i in latest.ports.indices {
+                latest.ports[i].devices = latest.ports[i].devices.map { DeviceReading(id: $0.id, kind: $0.kind, name: "", maker: "", depth: $0.depth, link: $0.link, read: $0.read, write: $0.write, screen: $0.screen) }
             }
         }
         latestHistory.append(latest, sampled: sampled)
@@ -127,7 +134,7 @@ final class Model: ObservableObject {
         var demand = Sampler.Demand(what: 0, seconds: Self.interval)
         for viewer in viewers {
             let shown: Int = switch viewer {
-            case .main: S_ALL & ~(section == .processes ? 0 : S_PROCS)
+            case .main: S_ALL & ~(section == .processes ? 0 : S_PROCS) & ~(section == .ports ? 0 : S_PORTS)
             case .menu: S_CPU | S_MEM | S_GPU | S_TEMP_CPU | S_THERMAL | S_BATTERY | S_PROCS
             case .floating: S_CPU | S_MEM | S_GPU | S_TEMP_CPU | S_THERMAL | S_BATTERY | S_NET | S_POWER
             case .pill: S_CPU | S_MEM | S_TEMP_CPU | S_THERMAL

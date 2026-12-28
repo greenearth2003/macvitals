@@ -58,7 +58,8 @@ enum {
     S_TEMPS = 1024,                // every sensor
     S_PROCS = 2048,                // by far the most expensive
     S_TEMP_BATT = 4096,            // only T_BATT
-    S_ALL = 8191
+    S_PORTS = 8192,                // see ports.h
+    S_ALL = 16383
 };
 void vitals_sample(int what);
 void vitals_sort(bool by_memory);
@@ -74,6 +75,7 @@ const char *vitals_chip(void);
 const char *vitals_model(void);
 const char *vitals_os(void);
 
+double now_s(void);
 bool dict_num(CFDictionaryRef d, CFStringRef key, int64_t *out);  // reads an integer from an IORegistry dictionary
 
 #endif

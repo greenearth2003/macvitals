@@ -8,6 +8,10 @@
 
 #include "vitals.h"
 
+#include "ioreport.h"
+#include "ports.h"
+#include "smc.h"
+
 #include <IOKit/IOKitLib.h>
 #include <IOKit/ps/IOPSKeys.h>
 #include <IOKit/ps/IOPowerSources.h>
@@ -24,63 +28,7 @@
 #include <sys/sysctl.h>
 #include <unistd.h>
 
-static double now_s(void) { return clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1e9; }
-
-// ---------------------------------------------------------------- SMC
-
-typedef struct { uint8_t major, minor, build, reserved; uint16_t release; } SmcVersion;
-typedef struct { uint16_t version, length; uint32_t cpu, gpu, mem; } SmcLimits;
-typedef struct { uint32_t size, type; uint8_t attributes; } SmcKeyInfo;
-typedef struct {
-    uint32_t key;
-    SmcVersion version;
-    SmcLimits limits;
-    SmcKeyInfo info;
-    uint8_t result, status, command;
-    uint32_t data32;
-    uint8_t bytes[32];
-} SmcMessage;
-
-enum { SMC_READ = 5, SMC_KEY_AT_INDEX = 8, SMC_KEY_INFO = 9 };
-static io_connect_t smc;
-
-static bool smc_call(SmcMessage *in, SmcMessage *out) {
-    size_t size = sizeof *out;
-    memset(out, 0, sizeof *out);
-    return smc && !IOConnectCallStructMethod(smc, 2, in, sizeof *in, out, &size) && !out->result;
-}
-
-static uint32_t smc_code(const char *k) {
-    return (uint32_t)k[0] << 24 | (uint32_t)k[1] << 16 | (uint32_t)k[2] << 8 | (uint32_t)k[3];
-}
-
-static bool smc_float(uint32_t key, double *value) {
-    // Whether a key exists and is a float never changes, so it is asked once.
-    static struct { uint32_t key; bool good; } known[128];
-    static int nknown;
-    int k = 0;
-    while (k < nknown && known[k].key != key) k++;
-    SmcMessage in = {.key = key, .command = SMC_KEY_INFO}, out;
-    if (k == nknown) {
-        bool good = smc_call(&in, &out) && out.info.type == smc_code("flt ");
-        if (nknown < 128) known[nknown].key = key, known[nknown++].good = good;
-        if (!good) return false;
-    } else if (!known[k].good) return false;
-    in.info.size = sizeof(float);
-    in.command = SMC_READ;
-    if (!smc_call(&in, &out)) return false;
-    float f;
-    memcpy(&f, out.bytes, 4);
-    *value = f;
-    return true;
-}
-
-static void smc_open(void) {
-    io_service_t service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSMC"));
-    if (!service) return;
-    if (IOServiceOpen(service, mach_task_self(), 0, &smc)) smc = 0;
-    IOObjectRelease(service);
-}
+double now_s(void) { return clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1e9; }
 
 Sensor sensors[T_COUNT] = {
     [T_PCPU] = {.name = "CPU P", .warn = 80, .crit = 95, .now = NONE, .max = NONE},
@@ -193,21 +141,6 @@ const char *vitals_model(void) { return vitals.model; }
 const char *vitals_os(void) { return vitals.os; }
 
 // ---------------------------------------------------------------- IOReport
-
-typedef struct IOReportSubscription *IOReportSub;
-#define WEAK __attribute__((weak_import))
-extern CFDictionaryRef IOReportCopyChannelsInGroup(CFStringRef, CFStringRef, uint64_t, uint64_t, uint64_t) WEAK;
-extern void IOReportMergeChannels(CFDictionaryRef, CFDictionaryRef, CFTypeRef) WEAK;
-extern IOReportSub IOReportCreateSubscription(void *, CFMutableDictionaryRef, CFMutableDictionaryRef *, uint64_t, CFTypeRef) WEAK;
-extern CFDictionaryRef IOReportCreateSamples(IOReportSub, CFMutableDictionaryRef, CFTypeRef) WEAK;
-extern CFDictionaryRef IOReportCreateSamplesDelta(CFDictionaryRef, CFDictionaryRef, CFTypeRef) WEAK;
-extern CFStringRef IOReportChannelGetChannelName(CFDictionaryRef) WEAK;
-extern CFStringRef IOReportChannelGetGroup(CFDictionaryRef) WEAK;
-extern CFStringRef IOReportChannelGetUnitLabel(CFDictionaryRef) WEAK;
-extern int64_t IOReportSimpleGetIntegerValue(CFDictionaryRef, int32_t) WEAK;
-extern int32_t IOReportStateGetCount(CFDictionaryRef) WEAK;
-extern CFStringRef IOReportStateGetNameForIndex(CFDictionaryRef, int32_t) WEAK;
-extern int64_t IOReportStateGetResidency(CFDictionaryRef, int32_t) WEAK;
 
 static IOReportSub report;
 static CFMutableDictionaryRef report_channels;
@@ -539,6 +472,7 @@ void vitals_sample(int what) {
     if (what & S_BATTERY) sample_battery();
     if (what & S_THERMAL) sample_thermal();
     if (what & S_POWER && !smc_float(smc_code("PSTR"), &vitals.sys_w)) vitals.sys_w = NONE;
+    if (what & S_PORTS) ports_sample();
     if (what & S_PROCS) sample_procs();
 }
 

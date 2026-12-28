@@ -14,7 +14,7 @@ struct BatteryView: View {
                 }
                 .frame(height: 246)
                 if b.wear.reliable {
-                    projection(b).frame(height: 318).entrance(2)
+                    projection(b).frame(height: 318).entrance(2).guide(.forecast)
                     HStack(spacing: 14) { table(b).entrance(3); advice(b).entrance(4) }.frame(height: 178)
                 } else {
                     Card(tr("Estimate")) {

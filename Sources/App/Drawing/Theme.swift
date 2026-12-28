@@ -60,6 +60,8 @@ enum Format {
         return (unit > 0 && v < 10 ? fmt("%.1f", v) : fmt("%.0f", v)) + " " + ["B", "KB", "MB", "GB", "TB"][unit]
     }
     static func rate(_ b: Double) -> String { bytes(b) + "/s" }
+    /// Speed of a cable or link.
+    static func link(_ bits: Double) -> String { bits >= 1e9 ? fmt("%.*f Gbps", bits.truncatingRemainder(dividingBy: 1e9) == 0 ? 0 : 1, bits / 1e9) : fmt("%.*f Mbps", bits < 1e7 ? 1 : 0, bits / 1e6) }
     static func percent(_ f: Double) -> String { fmt("%.0f%%", f * 100) }
     /// Temperatures come in °C and are shown in the unit chosen in Settings.
     static func temp(_ t: Double?, decimals: Int = 0, space: String = "") -> String {
