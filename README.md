@@ -9,6 +9,38 @@ Temperature, CPU, GPU, memory, network, disk and power for Apple silicon Macs, p
   <img alt="Overview: temperature of each part, load, power, memory, network and disk" src="docs/images/overview-light.png">
 </picture>
 
+## Highlights
+
+- **Light on your Mac.** 0.3% of one CPU core in the menu bar, about 1.5% with the full window open, roughly 45 MB of memory and a 2 MB app.
+- **Uses only what it shows.** Each view measures just the numbers on screen. Close the window or shrink it, and MacVitals does less work by itself. [How that works](#light-on-your-mac)
+- **Knows how your battery ages.** Capacity left, what wore it out, and a forecast for the coming years with a best and a worst case.
+- **Shows where the power comes from.** Battery, charger with the battery idle, or both at once.
+- **Warns you about heat.** You set the limits for the CPU and the battery, and the alert names the busiest process.
+- **Stays out of the way.** A menu bar item, and a floating window that shrinks to a small pill.
+- **No administrator password, no network connections.** Your readings stay on your Mac.
+- **English and Vietnamese, °C and °F, light and dark.**
+
+## Light on your Mac
+
+A monitor should not be what keeps your Mac busy. MacVitals changes how much it measures, and how often, with what you are looking at:
+
+| On screen | What it measures | How often | CPU, share of one core |
+|---|---|---|---|
+| Menu bar only | CPU temperature and load | 5 seconds | **0.3%** |
+| Floating window, compact | CPU temperature and load, memory, throttling | 2 seconds | **0.5%** |
+| Floating window, full | the above, plus GPU, network, power and battery | 2 seconds | **0.7%** |
+| Overview or Battery page | everything except the list of processes | 2 seconds | **about 1.5%** |
+| Processes page | everything | 2 seconds | 3–12%, depending on how busy the Mac is |
+
+Heat alerts add one reading, the battery temperature. With the menu bar set to show only the icon, MacVitals wakes every 10 seconds for those alerts and measures nothing else.
+
+- **Hidden means idle.** A window that is closed, minimized or fully covered is neither measured for nor redrawn.
+- **The costly part runs on demand.** Processes are listed only while a list of them is on screen, or once when an alert needs a name.
+- **Smooth without the cost.** Core Animation moves the charts, rings and digits outside the app. Animations stop with Reduce Motion or Low Power Mode.
+- **Kind to the battery.** Loose timers let macOS wake the processor once for several apps.
+
+Measured on a MacBook Air M4 with the default 2 second interval, including the helper that lists processes. You can also choose 1 or 5 seconds in Settings.
+
 ## Install
 
 You need Apple silicon (M1 or later) and macOS 14 or later. Nothing here asks for an administrator password. Pick one way.
@@ -74,20 +106,6 @@ To update, repeat the install. To remove it, quit MacVitals and run `rm -r ~/App
   <img width="252" alt="Compact floating window" src="docs/images/floating-compact-light.png">
 </p>
 
-### What it costs to run
-
-Measured on a MacBook Air M4 with a 120 Hz display and the default 2 second interval, as a share of one core, including the helper it starts to list processes:
-
-| On screen | CPU |
-|---|---|
-| Menu bar only | 0.3% |
-| Floating window, compact | 0.5% |
-| Floating window, full | 0.7% |
-| Overview or Battery | about 1.5% |
-| Processes | 3–12%, depending on how busy the Mac is |
-
-Charts, rings and digits are animated by Core Animation, outside the app. The smaller the view, the less is measured: the compact window reads only temperature, CPU, memory and throttling, and with nothing but the menu bar showing, MacVitals updates every 5 seconds. A window you cannot see is not updated, and processes are listed only while a list is showing. Animations stop with Reduce Motion or Low Power Mode.
-
 ## The terminal tool
 
 It is in English and uses °C.
@@ -126,6 +144,26 @@ The date the battery entered service matters a lot. MacVitals guesses it from wh
 <img alt="Giao diện tiếng Việt" src="docs/images/overview-vi.png">
 
 MacVitals theo dõi nhiệt độ (°C hoặc °F), CPU, GPU, RAM, mạng, ổ đĩa, điện năng và ước tính tốc độ chai pin cho máy Mac dùng chip Apple. Không cần mật khẩu quản trị, nên chạy được cả trên máy do công ty quản lý.
+
+### Điểm nổi bật
+
+- **Rất nhẹ máy.** Chỉ tốn khoảng 0,3% một nhân CPU khi nằm trên thanh menu, 1,5% khi mở cửa sổ chính, khoảng 45 MB RAM, app nặng 2 MB.
+- **Hiện gì đo nấy.** Mỗi chế độ chỉ đo những số đang hiển thị. Đóng hoặc thu nhỏ cửa sổ là app tự giảm việc, không chiếm tài nguyên vô ích.
+- **Biết pin chai ra sao.** Dung lượng còn lại, chai vì đâu, và dự báo cho các năm tới.
+- **Biết máy đang lấy điện từ đâu.** Từ pin, thẳng từ bộ sạc để pin nghỉ, hay từ cả hai.
+- **Cảnh báo khi nóng.** Bạn tự đặt ngưỡng cho CPU và pin, thông báo kèm tên ứng dụng đang chạy nặng nhất.
+- **Gọn gàng.** Nằm trên thanh menu, hoặc trong cửa sổ nổi thu nhỏ được.
+- **Không cần mật khẩu quản trị, không kết nối mạng.** Số liệu chỉ nằm trên máy bạn.
+
+| Đang hiển thị | App đo những gì | Bao lâu một lần | CPU (một nhân) |
+|---|---|---|---|
+| Chỉ thanh menu | Nhiệt độ và mức dùng CPU | 5 giây | **0,3%** |
+| Cửa sổ nổi thu gọn | Thêm RAM và tình trạng giảm tốc | 2 giây | **0,5%** |
+| Cửa sổ nổi đầy đủ | Thêm GPU, mạng, điện năng và pin | 2 giây | **0,7%** |
+| Trang Tổng quan hoặc Pin | Tất cả, trừ danh sách ứng dụng | 2 giây | **khoảng 1,5%** |
+| Trang Ứng dụng | Tất cả | 2 giây | 3–12%, tùy máy đang bận cỡ nào |
+
+### Cài đặt và sử dụng
 
 **Đổi sang tiếng Việt:** bấm nút **VI** ở góc trên bên phải cửa sổ. Trong Cài đặt có thể chọn ngôn ngữ, đơn vị °C hoặc °F và ngưỡng cảnh báo nhiệt.
 
