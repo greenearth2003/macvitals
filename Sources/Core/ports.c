@@ -123,21 +123,21 @@ static bool lists(io_service_t port, const char *property, const char *transport
 
 static bool lid;  // a MacBook
 
-// MagSafe, USB-C, USB-A, HDMI, others. Among equals left before right, then as macOS counts: on a MacBook that
-// starts at the port next to the screen. A MacBook Neo has a USB 3 port there and a USB 2 port further out.
-// On other Macs the ports at the front come after those at the back.
+// MagSafe, USB-C, USB-A, HDMI, others. Among equals on a MacBook left before right, then from the screen outward:
+// "rear" before "front" in the words of macOS. The numbers of macOS do not follow that, on a MacBook Air M4 port 1 is the
+// front one, so they only decide where the words are missing. A MacBook Neo has its USB 3 port next to the screen and
+// its USB 2 port further out. On other Macs the back comes before the front.
 static int rank(const Port *p) {
     static const char *order[] = {"MagSafe", "USB-C", "USB-A", "HDMI"};
     int kind = 0;
     while (kind < 4 && strncmp(p->type, order[kind], strlen(order[kind]))) kind++;
-    return kind * 1000 + (!lid && strstr(p->place, "front") ? 200 : 0) + (strstr(p->place, "right") ? 100 : 0)
+    return kind * 1000 + (strstr(p->place, "right") ? lid ? 400 : 100 : 0) + (strstr(p->place, "front") ? 200 : 0)
          + (!strcmp(p->link, "USB 2") ? 50 : 0) + p->number;
 }
 
-// Says where the ports of a MacBook are, once they are in order. macOS has words for this too, such as "left-front",
-// but only left and right can be trusted there: on a MacBook Air M4 the "front" port is the one next to the screen.
-// Where macOS says nothing: every MacBook with Apple silicon has MagSafe and the first two USB-C ports on the left,
-// and everything else on the right. Other Macs keep the words of macOS.
+// Says where the ports of a MacBook are, once they are in order. Where macOS says nothing: every MacBook with Apple
+// silicon has MagSafe and the first two USB-C ports on the left, and everything else on the right.
+// Other Macs keep the words of macOS.
 static void place_ports(void) {
     if (!lid) return;
     const char *side[MAX_PORTS];

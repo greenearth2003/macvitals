@@ -2,13 +2,17 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.1.1] - 2026-12-28
+
+- Fixed: 2.1.0 showed the two USB-C ports on the left of a MacBook Air M4 in each other's place, so a device appeared on the wrong port. USB-C 1 is the one next to the screen again. Other MacBooks were affected if macOS numbers their ports the same way.
+
 ## [2.1.0] - 2026-12-28
 
 - The Ports page draws the sides of your Mac with each port where it really is. Click a port to see it, hold ⌘ and click to see several at once. The drawing fits the Mac: MacBook Air, MacBook Pro and MacBook Neo each have their own, and other Macs get a plain panel.
 - Each port says how fast it can go: Thunderbolt, USB 3 or USB 2.
 - Switching pages is smooth now. Pages stay ready in the background, and everything on a page appears at once.
 - CPU and GPU temperatures for the MacBook Neo (not checked on real hardware yet).
-- Fixed: on a MacBook the two USB-C ports of one side were swapped. The port next to the screen is now USB-C 1, and left comes before right.
+- USB ports on the left come before those on the right. (The change to the order of the two ports on the left was wrong, see 2.1.1.)
 - Ports say "near screen" or "far from screen" instead of "rear" and "front".
 - Clearer Vietnamese names for power in and power out.
 
@@ -36,6 +40,7 @@ First release.
 - Where the power comes from: battery, charger, or both.
 - Heat alerts with limits you can set for the CPU and the battery.
 
+[2.1.1]: https://github.com/greenearth2003/macvitals/releases/tag/v2.1.1
 [2.1.0]: https://github.com/greenearth2003/macvitals/releases/tag/v2.1.0
 [2.0.0]: https://github.com/greenearth2003/macvitals/releases/tag/v2.0.0
 [1.1.0]: https://github.com/greenearth2003/macvitals/releases/tag/v1.1.0
