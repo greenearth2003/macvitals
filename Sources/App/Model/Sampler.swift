@@ -1,0 +1,121 @@
+import Foundation
+
+/// Owns the C core. Everything that touches its global state runs on `queue`.
+final class Sampler: @unchecked Sendable {
+    let queue = DispatchQueue(label: "macvitals.sampler", qos: .utility)
+    private var timer: DispatchSourceTimer?
+    private var tick = 0
+
+    /// What to measure, and how often. Smaller views need less, so they cost less.
+    struct Demand: Equatable { var what = S_CPU | S_TEMP_CPU, seconds = 5.0 }
+    private var demand = Demand()                                   // only used on `queue`
+    private var deliver: ((Snapshot, Int, Battery?) -> Void)?
+
+    func start(supported: @escaping (Bool) -> Void, deliver: @escaping (Snapshot, Int, Battery?) -> Void) {
+        queue.async { [self] in
+            let ok = vitals_open()
+            DispatchQueue.main.async { supported(ok) }
+            guard ok else { return }
+            self.deliver = deliver
+            let t = DispatchSource.makeTimerSource(queue: queue)
+            t.setEventHandler { [self] in sample() }
+            timer = t
+            schedule(in: 0.5)
+            t.resume()
+        }
+    }
+
+    private func schedule(in delay: Double) {
+        // Loose timing lets macOS wake the processor once for several apps.
+        timer?.schedule(deadline: .now() + delay, repeating: demand.seconds, leeway: .milliseconds(Int(demand.seconds * 100)))
+    }
+
+    private func sample() {
+        vitals_sample(Int32(demand.what))
+        tick += 1
+        let snapshot = read(), what = demand.what, deliver = deliver
+        DispatchQueue.main.async { deliver?(snapshot, what, nil) }
+        // Reading battery health launches system_profiler now and then, so the numbers above go out first.
+        if wear_log() || tick == 1 {
+            let battery = Self.battery()
+            DispatchQueue.main.async { deliver?(snapshot, what, battery) }
+        }
+    }
+
+    func setDemand(_ new: Demand) {
+        queue.async { [self] in
+            guard new != demand else { return }
+            let added = new.what & ~demand.what & ~S_PROCS
+            demand = new
+            guard timer != nil else { return }
+            // Rates and loads need two readings: take the first now and the second shortly after.
+            if added != 0 { vitals_sample(Int32(added)) }
+            schedule(in: added != 0 ? 0.4 : new.what & S_PROCS != 0 ? 0 : new.seconds)
+        }
+    }
+
+    /// Name of the process using the most CPU, looked up once.
+    func busiest(done: @escaping (String?) -> Void) {
+        queue.async {
+            vitals_sample(Int32(S_PROCS))
+            var top = -1
+            withUnsafeBytes(of: &procs) { raw in
+                let list = raw.bindMemory(to: Proc.self)
+                top = (0..<Int(nprocs)).max { list[$0].cpu < list[$1].cpu } ?? -1
+            }
+            let name = top < 0 ? nil : String(cString: vitals_proc_name(Int32(top)))
+            DispatchQueue.main.async { done(name) }
+        }
+    }
+
+    func setSince(_ date: Date, done: @escaping (Battery?) -> Void) {
+        let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
+        queue.async {
+            _ = wear_set_since(Int32(c.year ?? 0), Int32(c.month ?? 0), Int32(c.day ?? 1))
+            let battery = Self.battery()
+            DispatchQueue.main.async { done(battery) }
+        }
+    }
+
+    private static func battery() -> Battery? {
+        let wear = wear_read()
+        return wear.present ? Battery(wear: wear, since: Date(timeIntervalSince1970: Double(wear_since(nil)))) : nil
+    }
+
+    private func read() -> Snapshot {
+        func some(_ v: Double) -> Double? { v < 0 ? nil : v }
+        let v = vitals
+        var s = Snapshot()
+        s.tick = tick
+        s.cores = (0..<v.cores).map { vitals_core($0) }
+        s.slowCores = Int(v.ecores)
+        s.coreNames = (0..<v.cores).map { String(cString: vitals_core_name($0)) }
+        (s.slowName, s.fastName) = (String(cString: vitals_slow_name()), String(cString: vitals_fast_name()))
+        s.cpu = v.cpu
+        s.load = [v.load.0, v.load.1, v.load.2]
+        (s.slowGHz, s.fastGHz) = (some(v.ghz_e), some(v.ghz_p))
+        (s.gpu, s.gpuWatts, s.systemWatts) = (some(v.gpu), some(v.gpu_w), some(v.sys_w))
+        (s.memTotal, s.memApp, s.memWired, s.memCompressed) = (max(v.mem_total, 1), v.mem_app, v.mem_wired, v.mem_comp)
+        (s.swap, s.memPressure) = (v.swap_used, Int(v.mem_pressure))
+        (s.netIn, s.netOut, s.diskRead, s.diskWrite) = (v.net_in, v.net_out, v.disk_r, v.disk_w)
+        (s.diskFree, s.diskTotal) = (v.fs_free, max(v.fs_total, 1))
+        s.batteryPercent = v.batt_pct < 0 ? nil : Int(v.batt_pct)
+        s.batteryMinutes = v.batt_min > 0 ? Int(v.batt_min) : nil
+        (s.charging, s.thermal) = (v.batt_charging, Int(v.thermal))
+        s.source = v.batt_pct < 0 ? nil : PowerSource(rawValue: v.power)
+        (s.batteryWatts, s.adapterWatts) = (v.batt_w, some(v.adapter_w))
+        s.boot = Date(timeIntervalSince1970: Double(v.boot))
+        s.sensors = withUnsafeBytes(of: &sensors) { raw in
+            raw.bindMemory(to: Sensor.self).enumerated().map { i, c in
+                SensorReading(id: i, name: String(cString: c.name), now: some(c.now), max: some(c.max), warn: c.warn, crit: c.crit, stale: c.stale)
+            }
+        }
+        if demand.what & S_PROCS != 0 { s.processes = withUnsafeBytes(of: &procs) { raw in
+            let list = raw.bindMemory(to: Proc.self)
+            return (0..<Int(nprocs)).map {
+                ProcessRow(id: list[$0].pid, name: String(cString: vitals_proc_name(Int32($0))), cpu: Double(list[$0].cpu), memory: Double(list[$0].rss_kb) * 1024)
+            }
+        } }
+        return s
+    }
+}

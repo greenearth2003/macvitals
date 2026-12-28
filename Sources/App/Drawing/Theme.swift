@@ -1,0 +1,125 @@
+import SwiftUI
+
+extension Color {
+    private static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
+        func ns(_ hex: UInt32) -> NSColor {
+            NSColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
+        }
+        return Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? ns(dark) : ns(light) })
+    }
+    static let page = dynamic(0xf5f5f7, 0x0e0e10)
+    static let card = dynamic(0xffffff, 0x191919)
+    static let hairline = dynamic(0xe7e7e7, 0x303030)
+    static let track = dynamic(0xececee, 0x2a2a2c)
+    static let ink = dynamic(0x191919, 0xefefef)
+    static let ink2 = dynamic(0x666666, 0x9c9c9c)
+    // Series colors, in fixed order (validated for color blindness as a set).
+    static let blue1 = dynamic(0x257de0, 0x338ced)
+    static let orange2 = dynamic(0xf47230, 0xe76624)
+    static let green4 = dynamic(0x2ea043, 0x3fb950)
+    static let aqua3 = dynamic(0x00b894, 0x00a888)
+    // Status colors: always shown with an icon or a word.
+    static let good = Color(red: 0.04, green: 0.67, blue: 0.14)
+    static let warning = Color(red: 0.98, green: 0.70, blue: 0.08)
+    static let critical = Color(red: 0.86, green: 0.24, blue: 0.24)
+}
+
+extension Animation {
+    static let value = Animation.spring(duration: 0.5, bounce: 0.12)
+    static let page = Animation.spring(duration: 0.38, bounce: 0.14)
+}
+
+/// True when animations should stay off: Reduce Motion, or Low Power Mode.
+private struct CalmKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var calm: Bool {
+        get { self[CalmKey.self] }
+        set { self[CalmKey.self] = newValue }
+    }
+}
+private struct CalmReader: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+    func body(content: Content) -> some View {
+        content.environment(\.calm, reduceMotion || lowPower)
+            .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: RunLoop.main)) { _ in
+                lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+            }
+    }
+}
+extension View {
+    /// Goes on the root view of every window.
+    func readsCalm() -> some View { modifier(CalmReader()) }
+}
+
+enum Format {
+    /// Memory counts in 1024s; pass 1000 for disk sizes, as Finder does.
+    static func bytes(_ b: Double, unit base: Double = 1024) -> String {
+        var v = b, unit = 0
+        while v >= 1000, unit < 4 { v /= base; unit += 1 }
+        return (unit > 0 && v < 10 ? String(format: "%.1f", v) : String(format: "%.0f", v)) + " " + ["B", "KB", "MB", "GB", "TB"][unit]
+    }
+    static func rate(_ b: Double) -> String { bytes(b) + "/s" }
+    static func percent(_ f: Double) -> String { String(format: "%.0f%%", f * 100) }
+    static func temp(_ t: Double?) -> String { t.map { String(format: "%.0f°C", $0) } ?? "–" }
+    static func temp1(_ t: Double?) -> String { t.map { String(format: "%.1f °C", $0) } ?? "–" }
+    static func watts(_ w: Double?) -> String { w.map { String(format: "%.1f W", $0) } ?? "–" }
+    static func duration(_ minutes: Int) -> String { minutes >= 60 ? "\(minutes / 60) h \(minutes % 60) min" : "\(minutes) min" }
+}
+
+/// Number that changes with every sample. Shown as is: SwiftUI's rolling digits rebuild the window on
+/// every frame. Headline numbers use Ticker, which rolls without that cost.
+struct Live: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).monospacedDigit() }
+}
+
+struct Card<Content: View, Trailing: View>: View {
+    let title: String
+    @ViewBuilder var trailing: Trailing
+    @ViewBuilder var content: Content
+    @State private var hovering = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.ink)
+                Spacer(minLength: 8)
+                trailing.font(.system(size: 12)).foregroundStyle(Color.ink2)
+            }
+            content
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color.card, in: .rect(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.hairline))
+        .shadow(color: .black.opacity(hovering ? 0.10 : 0.04), radius: hovering ? 14 : 5, y: hovering ? 5 : 2)
+        .animation(.easeOut(duration: 0.2), value: hovering)
+        .onHover { hovering = $0 }
+    }
+}
+
+extension Card where Trailing == EmptyView {
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.init(title: title, trailing: { EmptyView() }, content: content)
+    }
+}
+
+/// Cards rise into place one after another when a section opens.
+private struct Entrance: ViewModifier {
+    @Environment(\.calm) private var still
+    let order: Int
+    @State private var shown = false
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown || still ? 0 : 14)
+            .onAppear {
+                withAnimation(.spring(duration: 0.5, bounce: 0.15).delay(still ? 0 : Double(order) * 0.05)) { shown = true }
+            }
+    }
+}
+extension View {
+    func entrance(_ order: Int) -> some View { modifier(Entrance(order: order)) }
+}
