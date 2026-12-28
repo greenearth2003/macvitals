@@ -1,4 +1,4 @@
-// Tests how USB devices are recognised. Needs no ports, so it also runs on a virtual machine.
+// Tests how USB devices are recognised and ports are named. Needs no ports, so it also runs on a virtual machine.
 #include "../Sources/Core/ports.c"  // for its static functions
 
 static int failures;
@@ -45,7 +45,47 @@ static void filler_names_are_dropped(void) {
     }
 }
 
+static void have_ports(const char *list[][3], int n) {
+    nports = 0;
+    memset(wiring, 0, sizeof wiring);
+    for (int i = 0; i < n; i++) {
+        Port p = {.number = atoi(list[i][2]), .magsafe = !strncmp(list[i][0], "MagSafe", 7)};
+        strlcpy(p.type, list[i][0], sizeof p.type);
+        strlcpy(p.place, list[i][1], sizeof p.place);
+        int at = nports++;
+        for (; at > 0 && rank(&ports[at - 1]) > rank(&p); at--) ports[at] = ports[at - 1];
+        ports[at] = p;
+    }
+    name_ports();
+}
+
+static bool named(const char *want) {
+    char all[256] = "";
+    for (int i = 0; i < nports; i++) strlcat(all, i ? ", " : "", sizeof all), strlcat(all, ports[i].name, sizeof all);
+    if (strcmp(all, want)) printf("      got %s\n", all);
+    return !strcmp(all, want);
+}
+
+static void ports_are_numbered_from_one(void) {
+    have_ports((const char *[][3]){{"USB-C", "left-front", "1"}, {"USB-C", "left-rear", "2"}, {"MagSafe 3", "", "1"}}, 3);
+    check(named("MagSafe, USB-C 1, USB-C 2") && !strcmp(ports[1].place, "left-rear"), "MacBook Air: two USB-C ports, from the back to the front");
+    have_ports((const char *[][3]){{"HDMI", "", "1"}, {"USB-C", "right", "3"}, {"USB-C", "left-front", "1"}, {"MagSafe 3", "", "1"}, {"USB-C", "left-rear", "2"}}, 5);
+    check(named("MagSafe, USB-C 1, USB-C 2, USB-C 3, HDMI") && !strcmp(ports[3].place, "right"), "MacBook Pro: three USB-C ports and HDMI, left before right");
+    have_ports((const char *[][3]){{"USB-A", "", "2"}, {"USB-C", "", "3"}, {"USB-C", "", "1"}, {"USB-A", "", "1"}, {"USB-C", "", "2"}, {"SD Card", "", "1"}, {"HDMI", "", "1"}}, 7);
+    check(named("USB-C 1, USB-C 2, USB-C 3, USB-A 1, USB-A 2, HDMI, SD Card"), "no places known: in the order of macOS");
+    have_ports((const char *[][3]){{"USB-C", "", "1"}}, 1);
+    check(named("USB-C 1"), "a single USB-C port has a number too");
+
+    int port = add_port(601, "HDMI", HDMI, 1);
+    check(named("USB-C 1, HDMI") && find_port(HDMI, 1) == port, "an HDMI port that turns up is added once");
+    add_port(602, "HDMI", HDMI, 2);
+    check(named("USB-C 1, HDMI 1, HDMI 2"), "two HDMI ports get numbers");
+    while (add_port(700, "USB-A", -100, 0) >= 0) {}
+    check(nports == MAX_PORTS, "no more ports than there is room for");
+}
+
 int main(void) {
+    ports_are_numbered_from_one();
     devices_get_the_right_kind();
     filler_names_are_dropped();
     printf("\n%d failed\n", failures);

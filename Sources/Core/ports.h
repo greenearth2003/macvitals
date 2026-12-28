@@ -1,18 +1,19 @@
-// What is plugged into the USB-C and MagSafe ports, the power going through them, and how fast data moves.
+// What is plugged into the ports of this Mac, the power going through them, and how fast data moves.
 #ifndef PORTS_H
 #define PORTS_H
 
 #include <stdbool.h>
 #include <stdint.h>
 
-#define MAX_PORTS 12
+#define MAX_PORTS 16
 #define MAX_DEVICES 48
 
 typedef struct {
     uint64_t id;                 // stays the same until the Mac restarts
-    char type[24];               // "USB-C" or "MagSafe 3"
+    char name[32];               // "USB-C 1", "MagSafe" or "HDMI"
+    char type[24];               // as macOS calls it: "USB-C", "MagSafe 3", "HDMI", "USB-A" and so on
     char place[24];              // "left-rear", or "" if this Mac does not say
-    int number;
+    int number;                  // as macOS counts, which is not always from left to right
     bool magsafe, connected;
     bool wet;                    // the port has detected liquid
     bool waiting;                // macOS is asking whether to allow the accessory

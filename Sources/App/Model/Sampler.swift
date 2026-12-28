@@ -127,7 +127,7 @@ final class Sampler: @unchecked Sendable {
         func text<T>(_ chars: T) -> String { withUnsafeBytes(of: chars) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) } }
         var found = withUnsafeBytes(of: &ports) { raw in
             raw.bindMemory(to: Port.self).prefix(Int(nports)).map { p in
-                PortReading(id: p.id, type: text(p.type), place: text(p.place), number: Int(p.number),
+                PortReading(id: p.id, name: text(p.name), place: text(p.place),
                             magsafe: p.magsafe, connected: p.connected, wet: p.wet, waiting: p.waiting, charging: p.charging,
                             toDevice: p.connected && p.out_w >= 0 ? .init(watts: p.out_w, volts: p.out_v, amps: p.out_a) : nil,
                             fromCharger: p.charging && p.in_w >= 0 ? .init(watts: p.in_w, volts: p.in_v, amps: p.in_a) : nil,

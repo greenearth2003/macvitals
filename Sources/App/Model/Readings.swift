@@ -60,7 +60,7 @@ enum PowerSource: Int32 {
 struct PortReading: Identifiable, Equatable {
     struct Power: Equatable { var watts = 0.0, volts = 0.0, amps = 0.0 }
     let id: UInt64
-    let type: String, place: String, number: Int
+    let name: String, place: String
     let magsafe: Bool, connected: Bool, wet: Bool, waiting: Bool, charging: Bool
     let toDevice: Power?, fromCharger: Power?
     let chargerWatts: Double?, chargerVolts: Double?
@@ -68,17 +68,10 @@ struct PortReading: Identifiable, Equatable {
     var devices: [DeviceReading] = []
 
     var used: Bool { connected || wet || waiting }
-    var title: String {
-        switch place {
-        case _ where magsafe: type
-        case "left-rear": type + ", " + tr("left rear")
-        case "left-front": type + ", " + tr("left front")
-        case "right-rear": type + ", " + tr("right rear")
-        case "right-front": type + ", " + tr("right front")
-        case "left": type + ", " + tr("left")
-        case "right": type + ", " + tr("right")
-        default: "\(type) \(number)"
-        }
+    /// Where on the Mac it is, or "" if macOS uses a word that is not known here.
+    var spot: String {
+        let words = place.split(separator: "-").map { ["left": tr("left"), "right": tr("right"), "front": tr("front"), "rear": tr("rear"), "back": tr("rear")][$0] }
+        return words.contains(nil) ? "" : words.compactMap(\.self).joined(separator: Language.isVietnamese ? ", " : " ")
     }
 }
 

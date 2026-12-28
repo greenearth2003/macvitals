@@ -13,37 +13,46 @@ struct PortsView: View {
                     .frame(maxWidth: .infinity, minHeight: 420)
             } else {
                 PowerFlow(ports: ports, source: feed.now.source, system: feed.now.systemWatts).entrance(0)
-                let across = ports.count == 4 ? 2 : 3, example = ports.first { $0.used && !$0.magsafe } ?? ports.first { $0.used } ?? ports[0]
-                ForEach(Array(stride(from: 0, to: ports.count, by: across)), id: \.self) { start in
-                    let row = ports[start..<min(start + across, ports.count)]
-                    let lines = row.filter(\.used).map { max(1, $0.devices.count) }.max() ?? 0, least = 340 + 42 * Double(lines)
-                    HStack(spacing: 14) {
-                        ForEach(row) { port in
-                            Group {
-                                if port.used { PortCard(port: port, lines: lines, traces: feed.history.ports[port.id] ?? .init(), tick: feed.now.tick) } else { EmptyPort(title: port.title) }
-                            }
-                            .transition(.opacity)
-                            .entrance((row.firstIndex(of: port) ?? 0) + 1)
-                            .anchorPreference(key: GuideTargets.self, value: .bounds) { port.id == example.id ? [.ports: $0] : [:] }
-                        }
-                        // A short last row keeps the width of the others.
-                        if start > 0 { ForEach(row.count..<max(across, row.count), id: \.self) { _ in Color.clear } }
-                    }
-                    .modifier(RowHeight(least: lines == 0 ? 96 : least, fills: lines > 0 && ports.count <= across))
-                }
+                rows(ports.filter(\.used), free: ports.filter { !$0.used })
             }
         }
         .animation(still ? nil : .page, value: ports.map(\.devices.count))
         .animation(still ? nil : .page, value: ports.map(\.used))
     }
+
+    /// Ports in use get a card each. The free ones share the empty place next to the last card, or a flat row of their own.
+    @ViewBuilder private func rows(_ used: [PortReading], free: [PortReading]) -> some View {
+        let across = used.count < 3 ? used.count + (free.isEmpty ? 0 : 1) : used.count == 4 ? 2 : 3
+        let gap = !used.isEmpty && used.count % across != 0
+        let example = used.first { !$0.magsafe } ?? used.first
+        ForEach(Array(stride(from: 0, to: used.count, by: max(across, 1))), id: \.self) { start in
+            let row = used[start..<min(start + across, used.count)]
+            let lines = row.map { max(1, $0.devices.count) }.max() ?? 1
+            HStack(spacing: 14) {
+                ForEach(row) { port in
+                    PortCard(port: port, lines: lines, traces: feed.history.ports[port.id] ?? .init(), tick: feed.now.tick)
+                        .transition(.opacity).entrance((row.firstIndex(of: port) ?? 0) + 1)
+                        .anchorPreference(key: GuideTargets.self, value: .bounds) { port.id == example?.id ? [.ports: $0] : [:] }
+                }
+                if row.count < across {
+                    VStack(spacing: 14) { ForEach(free) { FreePort(port: $0) } }.frame(maxWidth: .infinity, maxHeight: .infinity).entrance(row.count + 1)
+                }
+            }
+            .modifier(RowHeight(least: max(340 + 42 * Double(lines), 90 * Double(free.count)), fills: used.count <= across, below: gap || free.isEmpty ? 0 : 110))
+        }
+        if !gap, !free.isEmpty {
+            HStack(spacing: 14) { ForEach(free) { FreePort(port: $0) } }.frame(height: 96).entrance(across + 1)
+                .anchorPreference(key: GuideTargets.self, value: .bounds) { example == nil ? [.ports: $0] : [:] }
+        }
+    }
 }
 
 /// Cards in a row are equally tall, so their charts line up. A single row also uses the free height of the window.
 private struct RowHeight: ViewModifier {
-    let least: Double, fills: Bool
+    let least: Double, fills: Bool, below: Double
     func body(content: Content) -> some View {
         if fills {
-            content.containerRelativeFrame(.vertical) { height, _ in min(max(least, height - 138), least + 190) }
+            content.containerRelativeFrame(.vertical) { height, _ in min(max(least, height - 138 - below), least + 190) }
         } else {
             content.frame(height: least)
         }
@@ -97,7 +106,7 @@ private struct PortCard: View {
     let port: PortReading, lines: Int, traces: History.PortTraces, tick: Int
 
     var body: some View {
-        Card(port.title) {
+        Card(title: port.name, trailing: { Text(port.spot).lineLimit(1) }) {
             status
             VStack(alignment: .leading, spacing: 10) {
                 if port.devices.isEmpty {
@@ -114,8 +123,11 @@ private struct PortCard: View {
             if let input = port.fromCharger { power(input, tr("Power in")) } else if let output = port.toDevice { power(output, tr("Power out")) }
             if !port.magsafe, port.devices.isEmpty || port.devices.contains(where: { $0.kind != DEVICE_CHARGER }), let read = port.read, let write = port.write {
                 data(read, write)
-            } else {
+            } else if port.fromCharger != nil || port.toDevice != nil {
                 charger
+            } else {
+                Text(tr("This port does not report its power or data rate.")).font(.system(size: 12)).foregroundStyle(Color.ink2)
+                Spacer(minLength: 0)
             }
         }
     }
@@ -218,15 +230,15 @@ private struct PortCard: View {
     }
 }
 
-private struct EmptyPort: View {
-    let title: String
+private struct FreePort: View {
+    let port: PortReading
     var body: some View {
-        VStack(spacing: 6) {
-            Image(systemName: "cable.connector").font(.system(size: 20)).foregroundStyle(Color.ink2).padding(.bottom, 2)
-            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.ink)
-            Text(tr("Empty")).font(.system(size: 12)).foregroundStyle(Color.ink2)
+        VStack(spacing: 4) {
+            Image(systemName: port.name.hasPrefix("HDMI") ? "display" : port.magsafe ? "powerplug" : "cable.connector").font(.system(size: 18)).foregroundStyle(Color.ink2).frame(height: 24)
+            Text(port.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.ink)
+            Text(port.spot.isEmpty ? tr("Empty") : tr("Empty") + " · " + port.spot).font(.system(size: 12)).foregroundStyle(Color.ink2)
         }
-        .lineLimit(1)
+        .lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.ink2.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [5, 5])))
         .accessibilityElement(children: .combine)

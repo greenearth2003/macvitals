@@ -213,12 +213,11 @@
 "Heat wears it out faster. Move the Mac somewhere cooler and close heavy apps." = "Nóng làm pin nhanh chai. Hãy để máy ở chỗ mát hơn và đóng bớt ứng dụng nặng.";
 
 /* Ports page */
-"left rear" = "bên trái, phía sau";
-"left front" = "bên trái, phía trước";
-"right rear" = "bên phải, phía sau";
-"right front" = "bên phải, phía trước";
 "left" = "bên trái";
 "right" = "bên phải";
+"front" = "phía trước";
+"rear" = "phía sau";
+"This port does not report its power or data rate." = "Cổng này không cho biết điện năng và tốc độ dữ liệu.";
 "Charger" = "Bộ sạc";
 "Display" = "Màn hình";
 "Hub" = "Hub chia cổng";

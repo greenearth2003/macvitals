@@ -13,7 +13,7 @@ Temperature, CPU, GPU, memory, network, disk, power and USB-C ports for Apple si
 
 - **Light on your Mac.** 0.3% of one CPU core in the menu bar, about 1.5% with the full window open, roughly 45 MB of memory and a 2 MB app.
 - **Uses only what it shows.** Each view measures just the numbers on screen. Close the window or shrink it, and MacVitals does less work by itself. [How that works](#light-on-your-mac)
-- **Sees what is plugged in.** Each USB-C port and MagSafe: which device, how many watts go in or out, and how fast it reads and writes.
+- **Sees what is plugged in.** Each USB-C port, MagSafe and HDMI: which device, how many watts go in or out, and how fast it reads and writes.
 - **Knows how your battery ages.** Capacity left, what wore it out, and a forecast for the coming years with a best and a worst case.
 - **Shows where the power comes from.** Battery, charger with the battery idle, or both at once.
 - **Warns you about heat.** You set the limits for the CPU and the battery, and the alert names the busiest process.
@@ -98,7 +98,7 @@ To update, repeat the install. To remove it, quit MacVitals and run `rm -r ~/App
 - **Where the power comes from**: battery, charger alone with the battery idle, charger while charging, or charger and battery together when the Mac needs more than the charger gives.
 - **Heat alerts**: a notification when the CPU stays above 90 °C or the battery above 45 °C for 10 seconds, naming the process that uses the most CPU. Set your own limits, or turn it off, in Settings. The menu bar icon becomes a flame for as long as it is too hot. macOS asks for permission once; if you miss the question, click the crossed-out bell at the top right of the window.
 - **Battery**: capacity left, what it was lost to, and where it is heading.
-- **Ports**: one column for each USB-C port and MagSafe. It names what is plugged in (drive, display, hub, phone, keyboard and so on) with its maker, link speed or resolution, and shows the power through the port and the data read and written. The strip at the top adds it up, from the charger to the Mac to your devices.
+- **Ports**: MagSafe, USB-C 1, USB-C 2 and so on, and HDMI if your Mac has it. Ports in use get a card each. It names what is plugged in (drive, display, hub, phone, keyboard and so on) with its maker, link speed or resolution, and shows the power through the port and the data read and written. The strip at the top adds it up, from the charger to the Mac to your devices.
 - **Processes**: the busiest ones, by CPU or memory, with a filter.
 - **Guide**: opens by itself the first time, and asks you to click things in the real window. Skip it with Esc; the Help menu brings it back.
 - **Floating window**: the key numbers above your other apps, on every Space and over full-screen apps. Double-click to switch between the full and the compact size, drag it anywhere, press ⇧⌘F in MacVitals to show or hide it.
@@ -147,7 +147,7 @@ The date the battery entered service matters a lot. MacVitals guesses it from wh
 ## Good to know
 
 - **Sensors are undocumented.** Temperatures come from the SMC with a table of keys per chip. Only the M4 has been checked against a real machine. The table is based on the one in the [Stats](https://github.com/exelban/stats) project ([notice](THIRD_PARTY_NOTICES.md)). On chips with three kinds of cores, the clock speed of the middle kind is not shown. If yours look wrong, open an issue with the output of `macvitals --sensors`.
-- **Ports are undocumented too.** The page was checked on a MacBook Air M4 with a MagSafe charger, a USB hub and a display. Data rates count USB traffic and followed a USB 2.0 test load on the right port; a fast drive, Thunderbolt devices and other Macs have not been tested. The picture for a display travels separately and is not counted.
+- **Ports are undocumented too.** The page was checked on a MacBook Air M4 with a MagSafe charger, a USB hub and a display. Data rates count USB traffic and followed a USB 2.0 test load on the right port; a fast drive, Thunderbolt devices and other Macs have not been tested. HDMI is recognised from how other Macs describe it, and shows the display but no power or data rate. The picture for a display travels separately and is not counted.
 - **CPU power in watts is missing** because macOS gives it only to administrators. System power is shown instead.
 - **Privacy.** MacVitals makes no network connections. Battery readings stay in `~/Library/Application Support/macvitals`.
 
@@ -161,7 +161,7 @@ MacVitals theo dõi nhiệt độ (°C hoặc °F), CPU, GPU, RAM, mạng, ổ �
 
 - **Rất nhẹ máy.** Chỉ tốn khoảng 0,3% một nhân CPU khi nằm trên thanh menu, 1,5% khi mở cửa sổ chính, khoảng 45 MB RAM, app nặng 2 MB.
 - **Hiện gì đo nấy.** Mỗi chế độ chỉ đo những số đang hiển thị. Đóng hoặc thu nhỏ cửa sổ là app tự giảm việc, không chiếm tài nguyên vô ích.
-- **Biết đang cắm gì.** Từng cổng USB-C và MagSafe: thiết bị gì, điện vào hay ra bao nhiêu watt, đọc và ghi nhanh cỡ nào.
+- **Biết đang cắm gì.** Từng cổng USB-C, MagSafe và HDMI: thiết bị gì, điện vào hay ra bao nhiêu watt, đọc và ghi nhanh cỡ nào.
 - **Biết pin chai ra sao.** Dung lượng còn lại, chai vì đâu, và dự báo cho các năm tới.
 - **Biết máy đang lấy điện từ đâu.** Từ pin, thẳng từ bộ sạc để pin nghỉ, hay từ cả hai.
 - **Cảnh báo khi nóng.** Bạn tự đặt ngưỡng cho CPU và pin, thông báo kèm tên ứng dụng đang chạy nặng nhất.
