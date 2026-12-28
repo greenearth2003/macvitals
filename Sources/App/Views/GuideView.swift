@@ -99,12 +99,12 @@ struct GuideView: View {
 
     private var dots: some View {
         HStack(spacing: 5) {
-            ForEach(Guide.Step.allCases, id: \.self) { s in
+            ForEach(guide.steps, id: \.self) { s in
                 Capsule().fill(s == step ? Color.blue1 : .ink2.opacity(0.3)).frame(width: s == step ? 16 : 6, height: 6)
             }
         }
         .padding(.trailing, 4)
-        .accessibilityElement().accessibilityLabel(tr("Step %d of %d", step.rawValue + 1, Guide.Step.allCases.count))
+        .accessibilityElement().accessibilityLabel(tr("Step %d of %d", (guide.steps.firstIndex(of: step) ?? 0) + 1, guide.steps.count))
     }
 
     private var title: String {
@@ -122,6 +122,7 @@ struct GuideView: View {
         switch step {
         case .welcome: tr("A one-minute tour of the important parts. Choose your language and temperature unit first.")
         case .heat: tr("Each bar shows how close a part is to its own limit. The fuller the bar, the closer. Right now the hottest point is %@.", Format.temp0(feed.now.sensor(T_HOT)?.now ?? feed.now.sensor(T_SOC)?.now ?? 0))
+        case .battery where done && targets[.forecast] == nil: tr("A forecast appears here once your battery has aged enough to measure. A new battery needs a few months.")
         case .battery: done ? tr("Drag the slider below the chart: a cooler battery lasts longer. The estimate improves if you correct the date under “In use since”.") : tr("This page shows how much capacity is left and what used it up.")
         case .ports: done ? tr("Here you see the power going in and out, what is plugged in, and how fast it reads and writes. Try plugging something in.") : tr("This page is about everything you plug into your Mac.")
         case .floating: done ? tr("It stays above your other apps. Drag it anywhere, double-click it to shrink it, and click this button again to hide it.") : tr("This button opens a small window with the key numbers. Click it.")

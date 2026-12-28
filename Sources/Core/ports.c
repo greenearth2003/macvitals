@@ -77,6 +77,7 @@ static int64_t inherited_number(io_registry_entry_t e, CFStringRef key, int64_t 
     CFTypeRef v = inherited(e, key);
     int64_t n = missing;
     if (v && CFGetTypeID(v) == CFNumberGetTypeID()) CFNumberGetValue(v, kCFNumberSInt64Type, &n);
+    else if (v && CFGetTypeID(v) == CFBooleanGetTypeID()) n = CFBooleanGetValue(v);
     if (v) CFRelease(v);
     return n;
 }
@@ -142,7 +143,8 @@ static int add_port(uint64_t id, const char *type, int code, int number) {
     int i = nports++;
     memset(&wiring[i], 0, sizeof wiring[i]);
     wiring[i].type = code, wiring[i].controller = -1;
-    ports[i] = (Port){.id = id, .number = number};
+    ports[i] = (Port){.id = id, .number = number, .out_w = NONE, .out_v = NONE, .out_a = NONE, .in_w = NONE, .in_v = NONE, .in_a = NONE,
+                      .in_max_w = NONE, .in_max_v = NONE, .in = NONE, .out = NONE};
     strlcpy(ports[i].type, type, sizeof ports[i].type);
     name_ports();
     return i;
@@ -192,13 +194,14 @@ static void find_ports(void) {
 #define MAX_CONTROLLERS 16
 
 // The controllers count what they read from memory (data leaving the Mac) and write to it (data arriving).
-static bool controller_bytes(double in[MAX_CONTROLLERS], double out[MAX_CONTROLLERS]) {
+// Returns a bit for each controller that has counters.
+static uint32_t controller_bytes(double in[MAX_CONTROLLERS], double out[MAX_CONTROLLERS]) {
     static IOReportSub sub;
     static CFMutableDictionaryRef channels;
     static bool tried;
     if (!tried) {
         tried = true;
-        if (!IOReportCopyChannelsInGroup || !IOReportCreateSubscription) return false;
+        if (!IOReportCopyChannelsInGroup || !IOReportCreateSubscription) return 0;
         CFDictionaryRef all = IOReportCopyChannelsInGroup(CFSTR("AMC Stats"), CFSTR("Perf Counters"), 0, 0, 0);
         CFArrayRef list = all ? CFDictionaryGetValue(all, CFSTR("IOReportChannels")) : NULL;
         if (list) {
@@ -219,7 +222,8 @@ static bool controller_bytes(double in[MAX_CONTROLLERS], double out[MAX_CONTROLL
         if (all) CFRelease(all);
     }
     CFDictionaryRef now = sub ? IOReportCreateSamples(sub, channels, NULL) : NULL;
-    if (!now) return false;
+    if (!now) return 0;
+    uint32_t found = 0;
     CFArrayRef list = CFDictionaryGetValue(now, CFSTR("IOReportChannels"));
     for (CFIndex i = 0; list && i < CFArrayGetCount(list); i++) {
         CFDictionaryRef channel = CFArrayGetValueAtIndex(list, i);
@@ -228,12 +232,27 @@ static bool controller_bytes(double in[MAX_CONTROLLERS], double out[MAX_CONTROLL
         CFStringGetCString(IOReportChannelGetChannelName(channel), name, sizeof name, kCFStringEncodingUTF8);
         if (sscanf(name, "ATC%d ", &n) != 1 || n < 0 || n >= MAX_CONTROLLERS) continue;
         double bytes = IOReportSimpleGetIntegerValue(channel, 0);
+        found |= 1u << n;
         size_t end = strlen(name);
         if (end > 3 && !strcmp(name + end - 3, " WR")) in[n] += bytes;
         if (end > 3 && !strcmp(name + end - 3, " RD")) out[n] += bytes;
     }
     CFRelease(now);
-    return list != NULL;
+    return found;
+}
+
+// Bytes per second since the last time each controller was read. A failed reading leaves the totals alone.
+static void set_port_rates(uint32_t found, const double in[MAX_CONTROLLERS], const double out[MAX_CONTROLLERS], double now) {
+    static double last_in[MAX_CONTROLLERS], last_out[MAX_CONTROLLERS], last[MAX_CONTROLLERS];
+    for (int i = 0; i < nports; i++) {
+        int c = wiring[i].controller;
+        ports[i].in = ports[i].out = NONE;
+        if (c < 0 || c >= MAX_CONTROLLERS || !(found >> c & 1)) continue;
+        double dt = now - last[c];
+        ports[i].in = last[c] && dt > 0 && in[c] >= last_in[c] ? (in[c] - last_in[c]) / dt : 0;
+        ports[i].out = last[c] && dt > 0 && out[c] >= last_out[c] ? (out[c] - last_out[c]) / dt : 0;
+    }
+    for (int c = 0; c < MAX_CONTROLLERS; c++) if (found >> c & 1) last_in[c] = in[c], last_out[c] = out[c], last[c] = now;
 }
 
 // ---------------------------------------------------------------- one port
@@ -268,7 +287,7 @@ static void sample_port(int i, int charging) {
 static PortDevice *add_device(int port, uint64_t id, DeviceKind kind) {
     if (nport_devices == MAX_DEVICES) return NULL;
     PortDevice *d = &port_devices[nport_devices++];
-    *d = (PortDevice){.port = port, .id = id, .kind = kind, .link = NONE, .in = NONE, .out = NONE, .product = -1};
+    *d = (PortDevice){.port = port, .id = id, .kind = kind, .link = NONE, .in = NONE, .out = NONE, .product = -1, .serial = -1};
     return d;
 }
 
@@ -304,7 +323,7 @@ static void add_displays(void) {
         PortDevice *d = port < 0 ? NULL : add_device(port, id, DEVICE_DISPLAY);
         if (!d) continue;
         text(e, "ProductName", d->name, sizeof d->name);
-        d->product = number(e, "ProductID", -1);
+        d->product = number(e, "ProductID", -1), d->serial = number(e, "SerialNumber", -1);
         char rate[48];
         double gbps;
         if (text(e, "LinkRateDescription", rate, sizeof rate) && sscanf(rate, "%lf Gbps", &gbps) == 1) d->link = gbps * 1e9 * (double)number(e, "LaneCount", 1);
@@ -343,12 +362,29 @@ static void drop_filler(char *s) {
     if (strspn(s, (char[]){s[0], 0}) == strlen(s)) s[0] = 0;
 }
 
-static uint32_t locations[MAX_DEVICES];  // where each USB device is in the tree, next to `port_devices`
+static bool transport_active(io_service_t port, CFStringRef transport) {
+    CFArrayRef list = IORegistryEntryCreateCFProperty(port, CFSTR("TransportsActive"), NULL, 0);
+    bool found = list && CFGetTypeID(list) == CFArrayGetTypeID() && CFArrayContainsValue(list, CFRangeMake(0, CFArrayGetCount(list)), transport);
+    if (list) CFRelease(list);
+    return found;
+}
+static bool thunderbolt(int port) { return wiring[port].service && transport_active(wiring[port].service, CFSTR("CIO")); }
 
-// Some Macs give their USB-A ports no IOPort. Which of them it is, macOS does not say, so they share one entry.
-static int usb_a_port(io_service_t device) {
-    enum { TYPE_A = 0, CODE = -100 };
-    if (inherited_number(device, CFSTR("UsbConnector"), -1) != TYPE_A) return -1;
+// The port a USB device is on, or -1 if it is built in or macOS does not say.
+static int usb_port(io_service_t device) {
+    io_string_t path;
+    if (inherited_text(device, CFSTR("UsbIOPort"), path, sizeof path))
+        for (int i = 0; i < nports; i++) if (!strcmp(path, wiring[i].path)) return i;
+    // A dock with a USB controller of its own. With several Thunderbolt devices there is no telling which.
+    if (inherited_number(device, CFSTR("IOPCITunnelled"), 0)) {
+        int dock = -1, n = 0;
+        for (int i = 0; i < nports; i++) if (thunderbolt(i)) dock = i, n++;
+        return n == 1 ? dock : -1;
+    }
+    // Some Macs give their USB-A ports no IOPort. Which of them it is, macOS does not say, so they share one entry.
+    enum { TYPE_A = 0, USB3_TYPE_A = 3, CODE = -100 };
+    int64_t connector = inherited_number(device, CFSTR("UsbConnector"), -1);
+    if (connector != TYPE_A && connector != USB3_TYPE_A) return -1;
     int port = find_port(CODE, 0);
     return port < 0 ? add_port(1, "USB-A", CODE, 0) : port;
 }
@@ -357,12 +393,8 @@ static void add_usb(void) {
     io_iterator_t it;
     if (IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOUSBHostDevice"), &it)) return;
     for (io_service_t e; (e = IOIteratorNext(it)); IOObjectRelease(e)) {
-        io_string_t path;
-        uint32_t location = (uint32_t)number(e, "locationID", 0);
-        int port = nports;
-        if (inherited_text(e, CFSTR("UsbIOPort"), path, sizeof path)) for (port = 0; port < nports && strcmp(path, wiring[port].path); port++) {}
-        if (port == nports) port = usb_a_port(e);
-        if (port < 0) continue;  // built in
+        int port = usb_port(e);
+        if (port < 0) continue;
 
         UsbInterface list[32];
         int n = 0;
@@ -386,51 +418,62 @@ static void add_usb(void) {
         drop_filler(d->maker);
         double link = (double)number(e, "UsbLinkSpeed", -1);
         d->link = link > 0 ? link : NONE;
+        d->location = (uint32_t)number(e, "locationID", 0);
         // After the controller and the port on the Mac, each hub on the way adds a digit.
-        for (uint32_t rest = location << 12; rest; rest <<= 4) d->depth++;
-        locations[d - port_devices] = location;
+        for (uint32_t rest = d->location << 12; rest; rest <<= 4) d->depth++;
     }
     IOObjectRelease(it);
 }
 
 static PortDevice *device_above(io_service_t e) {
     uint32_t location = (uint32_t)inherited_number(e, CFSTR("locationID"), 0);
-    for (int i = 0; location && i < nport_devices; i++) if (locations[i] == location) return &port_devices[i];
+    for (int i = 0; location && i < nport_devices; i++) if (port_devices[i].location == location) return &port_devices[i];
     return NULL;
 }
 
-// The totals are kept by device, because devices come and go between two samples.
-static void set_rates(PortDevice *d, double in, double out) {
+// What each device has moved so far, next to `port_devices`. A card reader has a driver for each slot, and a phone
+// can have two network interfaces, so they are added up before the rate is worked out.
+static struct { bool known; double in, out; } moved[MAX_DEVICES];
+
+static void add_bytes(PortDevice *d, double in, double out) {
+    int i = (int)(d - port_devices);
+    moved[i].known = true, moved[i].in += in, moved[i].out += out;
+}
+
+// The last totals are kept by device, because devices come and go between two samples.
+static void set_device_rates(double now) {
     static struct { uint64_t id; double in, out, time; } seen[MAX_DEVICES];
-    int slot = 0;
-    for (int i = 0; i < MAX_DEVICES; i++) {
-        if (seen[i].id == d->id) { slot = i; break; }
-        if (seen[i].time < seen[slot].time) slot = i;
+    for (int k = 0; k < nport_devices; k++) {
+        if (!moved[k].known) continue;
+        PortDevice *d = &port_devices[k];
+        int slot = 0;
+        for (int i = 0; i < MAX_DEVICES; i++) {
+            if (seen[i].id == d->id) { slot = i; break; }
+            if (seen[i].time < seen[slot].time) slot = i;
+        }
+        double in = moved[k].in, out = moved[k].out, dt = now - seen[slot].time;
+        bool known = seen[slot].id == d->id && dt > 0 && in >= seen[slot].in && out >= seen[slot].out;
+        d->in = known ? (in - seen[slot].in) / dt : 0;
+        d->out = known ? (out - seen[slot].out) / dt : 0;
+        seen[slot].id = d->id, seen[slot].in = in, seen[slot].out = out, seen[slot].time = now;
     }
-    double now = now_s(), dt = now - seen[slot].time;
-    bool known = seen[slot].id == d->id && dt > 0 && in >= seen[slot].in && out >= seen[slot].out;
-    d->in = known ? (in - seen[slot].in) / dt : 0;
-    d->out = known ? (out - seen[slot].out) / dt : 0;
-    seen[slot].id = d->id, seen[slot].in = in, seen[slot].out = out, seen[slot].time = now;
 }
 
 static void sample_storage(void) {
     io_iterator_t it;
     if (IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOBlockStorageDriver"), &it)) return;
-    double in[MAX_DEVICES] = {0}, out[MAX_DEVICES] = {0};  // a card reader has one driver per slot
-    bool found[MAX_DEVICES] = {false};
     for (io_service_t e; (e = IOIteratorNext(it)); IOObjectRelease(e)) {
         PortDevice *d = device_above(e);
         if (!d) continue;
         CFDictionaryRef st = IORegistryEntryCreateCFProperty(e, CFSTR("Statistics"), NULL, 0);
-        int64_t v;
-        if (dict_num(st, CFSTR("Bytes (Read)"), &v)) in[d - port_devices] += (double)v;
-        if (dict_num(st, CFSTR("Bytes (Write)"), &v)) out[d - port_devices] += (double)v;
-        found[d - port_devices] = true;
+        int64_t in = 0, out = 0;
+        dict_num(st, CFSTR("Bytes (Read)"), &in);
+        dict_num(st, CFSTR("Bytes (Write)"), &out);
         if (st) CFRelease(st);
+        d->kind = DEVICE_STORAGE;
+        add_bytes(d, (double)in, (double)out);
     }
     IOObjectRelease(it);
-    for (int i = 0; i < nport_devices; i++) if (found[i]) port_devices[i].kind = DEVICE_STORAGE, set_rates(&port_devices[i], in[i], out[i]);
 }
 
 static void sample_adapters(void) {
@@ -445,61 +488,56 @@ static void sample_adapters(void) {
         size_t len = sizeof data;
         if (!mib[4] || sysctl(mib, 6, &data, &len, NULL, 0)) continue;
         if (d->kind != DEVICE_PHONE) d->kind = DEVICE_NETWORK;  // a phone can share its connection
-        set_rates(d, (double)data.ifmd_data.ifi_ibytes, (double)data.ifmd_data.ifi_obytes);
+        add_bytes(d, (double)data.ifmd_data.ifi_ibytes, (double)data.ifmd_data.ifi_obytes);
     }
     IOObjectRelease(it);
 }
 
-static bool transport_active(io_service_t port, CFStringRef transport) {
-    CFArrayRef list = IORegistryEntryCreateCFProperty(port, CFSTR("TransportsActive"), NULL, 0);
-    bool found = list && CFGetTypeID(list) == CFArrayGetTypeID() && CFArrayContainsValue(list, CFRangeMake(0, CFArrayGetCount(list)), transport);
-    if (list) CFRelease(list);
-    return found;
+// Ports without counters of their own get the sum of the devices that have some.
+static void fill_port_rates(void) {
+    bool counted[MAX_PORTS];
+    for (int i = 0; i < nports; i++) counted[i] = ports[i].in >= 0;
+    for (int i = 0; i < nport_devices; i++) {
+        Port *p = &ports[port_devices[i].port];
+        if (counted[port_devices[i].port] || port_devices[i].in < 0) continue;
+        p->in = positive(p->in) + port_devices[i].in;
+        p->out = positive(p->out) + port_devices[i].out;
+    }
 }
 
+// By port: the charger, displays, then USB devices with each hub right before what is plugged into it.
 static int in_order(const void *a, const void *b) {
     const PortDevice *x = a, *y = b;
     if (x->port != y->port) return x->port - y->port;
     int first = (y->kind == DEVICE_CHARGER) - (x->kind == DEVICE_CHARGER);
     if (!first) first = (y->kind == DEVICE_DISPLAY) - (x->kind == DEVICE_DISPLAY);
-    return first ? first : x->id < y->id ? -1 : x->id > y->id;
+    if (first) return first;
+    if (x->location != y->location) return x->location < y->location ? -1 : 1;
+    return x->id < y->id ? -1 : x->id > y->id;
 }
 
 void ports_sample(void) {
-    static double last_in[MAX_CONTROLLERS], last_out[MAX_CONTROLLERS], last;
     find_ports();
     uint8_t winner[32];
     int charging = smc_bytes(smc_code("AC-W"), winner) ? (int8_t)winner[0] : 0;
-    double in[MAX_CONTROLLERS] = {0}, out[MAX_CONTROLLERS] = {0}, now = now_s(), dt = now - last;
-    bool counted = controller_bytes(in, out);
+    double in[MAX_CONTROLLERS] = {0}, out[MAX_CONTROLLERS] = {0};
+    uint32_t found = controller_bytes(in, out);
+    set_port_rates(found, in, out, now_s());
 
     nport_devices = 0;
-    memset(locations, 0, sizeof locations);
+    memset(moved, 0, sizeof moved);
     for (int i = 0; i < nports; i++) {
         sample_port(i, charging);
-        int c = wiring[i].controller;
-        ports[i].in = ports[i].out = NONE;
-        if (counted && c >= 0 && c < MAX_CONTROLLERS) {
-            ports[i].in = last && in[c] >= last_in[c] ? (in[c] - last_in[c]) / dt : 0;
-            ports[i].out = last && out[c] >= last_out[c] ? (out[c] - last_out[c]) / dt : 0;
-        }
         if (ports[i].charging) add_charger(i);
-        if (wiring[i].service && transport_active(wiring[i].service, CFSTR("CIO"))) add_device(i, ports[i].id + 1, DEVICE_THUNDERBOLT);
+        if (thunderbolt(i)) add_device(i, ports[i].id + 1, DEVICE_THUNDERBOLT);
     }
-    memcpy(last_in, in, sizeof in), memcpy(last_out, out, sizeof out);
-    last = now;
     add_displays();
     add_usb();
     sample_storage();
     sample_adapters();
+    set_device_rates(now_s());
+    fill_port_rates();
 
-    // Without counters for the whole port, add up the devices that have their own.
-    for (int i = 0; !counted && i < nport_devices; i++) {
-        Port *p = &ports[port_devices[i].port];
-        if (port_devices[i].in < 0) continue;
-        p->in = positive(p->in) + port_devices[i].in;
-        p->out = positive(p->out) + port_devices[i].out;
-    }
     // Ports that say nothing themselves are in use when a device says so.
     for (int i = 0; i < nport_devices; i++) if (!wiring[port_devices[i].port].service) ports[port_devices[i].port].connected = true;
     qsort(port_devices, (size_t)nport_devices, sizeof *port_devices, in_order);

@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        guide.hasBattery = { [model] in model.hasBattery }
         if !Model.demo {
             Look.saved.apply()
             model.alerts.start()
@@ -19,7 +20,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if Guide.seen { guide.closed() }
         }
         for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.willCloseNotification, NSWindow.didMiniaturizeNotification] {
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                // Closing the window ends the tour too. Otherwise macOS would never be asked to allow the alerts.
+                if note.name == NSWindow.willCloseNotification, let window = note.object as? NSWindow {
+                    MainActor.assumeIsolated { if window.identifier?.rawValue.hasPrefix("main") == true { self?.guide.close() } }
+                }
                 // After the window has finished opening or closing.
                 DispatchQueue.main.async { self?.findViewers() }
             }

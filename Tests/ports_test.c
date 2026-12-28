@@ -84,7 +84,57 @@ static void ports_are_numbered_from_one(void) {
     check(nports == MAX_PORTS, "no more ports than there is room for");
 }
 
+static void put(int port, uint64_t id, DeviceKind kind, uint32_t location) { add_device(port, id, kind)->location = location; }
+
+static void devices_follow_their_hub(void) {
+    nport_devices = 0;
+    put(1, 1, DEVICE_KEYBOARD, 0x00110000);
+    put(0, 9, DEVICE_HUB, 0x00200000);
+    put(0, 3, DEVICE_KEYBOARD, 0x00110000);
+    put(0, 5, DEVICE_STORAGE, 0x00210000);
+    put(0, 8, DEVICE_HUB, 0x00100000);
+    put(0, 7, DEVICE_DISPLAY, 0);
+    put(0, 6, DEVICE_CHARGER, 0);
+    qsort(port_devices, (size_t)nport_devices, sizeof *port_devices, in_order);
+    const uint64_t want[] = {6, 7, 8, 3, 9, 5, 1};
+    bool ok = true;
+    for (int i = 0; i < 7; i++) ok &= port_devices[i].id == want[i];
+    check(ok, "charger, display, then each hub with its own devices");
+}
+
+static void rates_are_right(void) {
+    have_ports((const char *[][3]){{"USB-C", "left-rear", "1"}, {"USB-A", "", "1"}}, 2);
+    wiring[0].controller = 0, wiring[1].controller = -1;
+    double in[MAX_CONTROLLERS] = {5e9}, out[MAX_CONTROLLERS] = {2e9}, nothing[MAX_CONTROLLERS] = {0};
+    set_port_rates(1, in, out, 100);
+    check(ports[0].in == 0 && ports[0].out == 0 && ports[1].in == NONE, "the first reading is not a rate");
+    set_port_rates(0, nothing, nothing, 102);
+    check(ports[0].in == NONE, "a failed reading gives no rate");
+    in[0] += 4e6, out[0] += 8e6;
+    set_port_rates(1, in, out, 104);
+    check(ports[0].in == 1e6 && ports[0].out == 2e6, "and no spike after it");
+
+    double before[2] = {0};
+    for (int round = 0; round < 2; round++) {
+        nport_devices = 0;
+        memset(moved, 0, sizeof moved);
+        PortDevice *phone = add_device(1, 77, DEVICE_PHONE);
+        add_device(0, 78, DEVICE_KEYBOARD);
+        add_bytes(phone, 1000 + before[0], 0), add_bytes(phone, 9e8 + before[1], 0);
+        set_device_rates(200 + 2 * round);
+        before[0] = 400, before[1] = 600;
+    }
+    check(port_devices[0].in == 500, "two network interfaces of one phone are added up");
+    check(port_devices[1].in == NONE, "a keyboard has no rate");
+    fill_port_rates();
+    check(ports[1].in == 500 && ports[0].in == 1e6, "a port without counters gets the sum of its devices, the others keep theirs");
+    int late = add_port(5, "HDMI", HDMI, 1);
+    check(ports[late].out_w == NONE && ports[late].in == NONE, "a new port starts without readings, not with zeros");
+}
+
 int main(void) {
+    devices_follow_their_hub();
+    rates_are_right();
     ports_are_numbered_from_one();
     devices_get_the_right_kind();
     filler_names_are_dropped();

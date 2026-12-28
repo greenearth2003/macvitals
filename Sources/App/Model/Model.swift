@@ -87,7 +87,9 @@ final class Model: ObservableObject {
     private func receive(_ snapshot: Snapshot, _ sampled: Int, _ battery: Battery?) {
         if let battery { self.battery = battery }
         guard snapshot.tick > latest.tick else { return }
+        let before = latest.ports
         latest = snapshot
+        latest.ports = snapshot.ports ?? before      // the page opens with the last known ports instead of nothing
         if Self.demo {
             let names = ["Xcode", "Safari", "WindowServer", "Music", "kernel_task", "Mail", "Photos", "Finder", "Spotlight", "Terminal", "Notes", "Maps"]
             latest.processes = snapshot.processes.prefix(names.count).enumerated().map {
@@ -95,8 +97,8 @@ final class Model: ObservableObject {
             }
         }
         if Self.demo {      // nor what is plugged in
-            for i in latest.ports.indices {
-                latest.ports[i].devices = latest.ports[i].devices.map { DeviceReading(id: $0.id, kind: $0.kind, name: "", maker: "", depth: $0.depth, link: $0.link, read: $0.read, write: $0.write, screen: $0.screen) }
+            for i in (latest.ports ?? []).indices {
+                latest.ports![i].devices = latest.ports![i].devices.map { DeviceReading(id: $0.id, kind: $0.kind, name: "", maker: "", depth: $0.depth, link: $0.link, read: $0.read, write: $0.write, screen: $0.screen) }
             }
         }
         latestHistory.append(latest, sampled: sampled)
@@ -108,6 +110,8 @@ final class Model: ObservableObject {
         }
         for viewer in viewers { feed(viewer).show(latest, latestHistory) }
     }
+
+    var hasBattery: Bool { !latest.ready || latest.batteryPercent != nil }
 
     func updateMenuTitle() {
         guard latest.ready else { return }

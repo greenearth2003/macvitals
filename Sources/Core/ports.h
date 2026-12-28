@@ -37,7 +37,8 @@ typedef struct {
     int depth;                   // 1 and up: behind that many hubs
     double link;                 // bits per second, or NONE
     double in, out;              // bytes per second into and out of the Mac, or NONE: only storage and network adapters count them
-    int64_t product;             // for displays: the model number, to look up the resolution
+    int64_t product, serial;     // for displays, to look up the resolution
+    uint32_t location;           // for USB devices: the place in the tree of hubs
 } PortDevice;
 
 extern Port ports[MAX_PORTS];

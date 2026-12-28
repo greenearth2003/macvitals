@@ -11,13 +11,18 @@ final class Guide: ObservableObject {
     @Published private(set) var step: Step?
     /// Called when the tour ends or is skipped.
     var closed: () -> Void = {}
+    var hasBattery: () -> Bool = { true }
+    var steps: [Step] { Step.allCases.filter { $0 != .battery || hasBattery() } }
 
     func open() { step = .welcome }
     func next() {
         guard let step else { return }
-        if let following = Step(rawValue: step.rawValue + 1) { self.step = following } else { close() }
+        if let following = steps.first(where: { $0.rawValue > step.rawValue }) { self.step = following } else { close() }
     }
-    func back() { step = step.flatMap { Step(rawValue: $0.rawValue - 1) } ?? step }
+    func back() {
+        guard let step else { return }
+        self.step = steps.last { $0.rawValue < step.rawValue } ?? step
+    }
     func close() {
         guard step != nil else { return }
         step = nil

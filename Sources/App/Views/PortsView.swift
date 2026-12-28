@@ -6,10 +6,10 @@ struct PortsView: View {
     @Environment(\.calm) private var still
 
     var body: some View {
-        let ports = feed.now.ports
+        let ports = feed.now.ports ?? []
         VStack(spacing: 14) {
             if ports.isEmpty {
-                ContentUnavailableView(feed.history.ports.isEmpty ? tr("Reading the ports…") : tr("macOS does not say what the ports of this Mac are doing."), systemImage: "cable.connector")
+                ContentUnavailableView(feed.now.ports == nil ? tr("Reading the ports…") : tr("macOS does not say what the ports of this Mac are doing."), systemImage: "cable.connector")
                     .frame(maxWidth: .infinity, minHeight: 420)
             } else {
                 PowerFlow(ports: ports, source: feed.now.source, system: feed.now.systemWatts).entrance(0)
@@ -61,14 +61,15 @@ private struct RowHeight: ViewModifier {
 
 /// Charger, Mac and devices in a row, with the watts between them.
 private struct PowerFlow: View {
-    let ports: [PortReading], source: PowerSource?, system: Double?
+    let ports: [PortReading], source: PowerSource?, system: Double?     // no source: a Mac without a battery
 
     var body: some View {
-        let input = ports.compactMap(\.fromCharger?.watts).reduce(0, +), output = ports.compactMap(\.toDevice?.watts).reduce(0, +)
-        let charging = ports.contains(where: \.charging)
+        let input = ports.compactMap(\.fromCharger?.watts), output = ports.compactMap(\.toDevice?.watts).reduce(0, +)
+        let charging = ports.contains(where: \.charging) || (source ?? .battery) != .battery
+        let (icon, name): (String, String) = charging ? ("powerplug.fill", tr("Charger")) : source == nil ? ("powerplug.fill", tr("Wall outlet")) : ("battery.75percent", tr("Battery"))
         HStack(alignment: .top, spacing: 0) {
-            node(charging ? "powerplug.fill" : "battery.75percent", charging ? tr("Charger") : tr("Battery"), active: true)
-            arrow(charging ? Format.watts(input) : source == .battery ? Format.watts(system) : "–", active: true)
+            node(icon, name, active: true)
+            arrow(!charging ? Format.watts(system) : input.isEmpty ? "–" : Format.watts(input.reduce(0, +)), active: true)
             node("laptopcomputer", tr("This Mac"), active: true)
             arrow(Format.watts(output), active: output > 0.05)
             node("cable.connector", tr("Your devices"), active: output > 0.05)
@@ -120,7 +121,7 @@ private struct PortCard: View {
             .frame(height: 42 * Double(lines) - 10, alignment: .top)       // the same in every card of the row
             Divider()
             // Two halves of equal height.
-            if let input = port.fromCharger { power(input, tr("Power in")) } else if let output = port.toDevice { power(output, tr("Power out")) }
+            if let input = port.fromCharger { power(input, traces.input, tr("Power in")) } else if let output = port.toDevice { power(output, traces.output, tr("Power out")) }
             if !port.magsafe, port.devices.isEmpty || port.devices.contains(where: { $0.kind != DEVICE_CHARGER }), let read = port.read, let write = port.write {
                 data(read, write)
             } else if port.fromCharger != nil || port.toDevice != nil {
@@ -177,7 +178,7 @@ private struct PortCard: View {
 
     // MARK: numbers
 
-    private func power(_ p: PortReading.Power, _ name: String) -> some View {
+    private func power(_ p: PortReading.Power, _ trace: [Double], _ name: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(name).font(.system(size: 12)).foregroundStyle(Color.ink2)
@@ -186,14 +187,14 @@ private struct PortCard: View {
                 Live(Format.watts(p.watts)).font(.system(size: 15, weight: .semibold, design: .rounded)).foregroundStyle(Color.ink)
             }
             .lineLimit(1).frame(height: 18)
-            LiveChart(label: name, traces: [Trace(id: tr("Power"), color: .blue1, values: traces.power)], tick: tick, floor: 4) { fmt("%.0f W", $0) }
+            LiveChart(label: name, traces: [Trace(id: tr("Power"), color: .blue1, values: trace)], tick: tick, floor: 4) { fmt("%.0f W", $0) }
         }
         .frame(maxHeight: .infinity)
     }
 
     /// What a port without data has to say: how hard the charger works.
     private var charger: some View {
-        let seen = traces.power.filter { $0.isFinite && $0 > 0 }
+        let seen = (port.fromCharger == nil ? traces.output : traces.input).filter { $0.isFinite && $0 > 0 }
         return VStack(alignment: .leading, spacing: 9) {
             if let now = port.fromCharger?.watts, let most = port.chargerWatts {
                 line(tr("Charger in use"), Format.percent(min(1, now / most)))

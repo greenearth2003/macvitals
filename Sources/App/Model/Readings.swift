@@ -144,7 +144,7 @@ struct Snapshot {
     var thermal = -1
     var sensors: [SensorReading] = []
     var processes: [ProcessRow] = []
-    var ports: [PortReading] = []
+    var ports: [PortReading]?      // nil until they are measured
     var boot = Date()
 
     var memUsed: Double { memApp + memWired + memCompressed }
@@ -158,7 +158,7 @@ struct History {
     var cpu: [Double] = [], gpu: [Double] = [], cpuTemp: [Double] = [], batteryTemp: [Double] = [], power: [Double] = []
     var netIn: [Double] = [], netOut: [Double] = [], diskRead: [Double] = [], diskWrite: [Double] = []
 
-    struct PortTraces { var power: [Double] = [], read: [Double] = [], write: [Double] = [] }
+    struct PortTraces { var input: [Double] = [], output: [Double] = [], read: [Double] = [], write: [Double] = [] }
     var ports: [UInt64: PortTraces] = [:]
 
     /// `sampled` says what was measured; the rest gets a gap (NaN) instead of an invented value.
@@ -177,9 +177,10 @@ struct History {
         push(&netOut, s.netOut, S_NET)
         push(&diskRead, s.diskRead, S_DISK)
         push(&diskWrite, s.diskWrite, S_DISK)
-        for id in Set(ports.keys).union(s.ports.map(\.id)) {
-            let port = s.ports.first { $0.id == id }
-            push(&ports[id, default: PortTraces()].power, port?.fromCharger?.watts ?? port?.toDevice?.watts ?? 0, S_PORTS)
+        for id in Set(ports.keys).union((s.ports ?? []).map(\.id)) {
+            let port = s.ports?.first { $0.id == id }
+            push(&ports[id, default: PortTraces()].input, port?.fromCharger?.watts ?? 0, S_PORTS)
+            push(&ports[id, default: PortTraces()].output, port?.toDevice?.watts ?? 0, S_PORTS)
             push(&ports[id, default: PortTraces()].read, port?.read ?? 0, S_PORTS)
             push(&ports[id, default: PortTraces()].write, port?.write ?? 0, S_PORTS)
         }

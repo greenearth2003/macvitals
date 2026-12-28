@@ -137,17 +137,21 @@ final class Sampler: @unchecked Sendable {
         withUnsafeBytes(of: &port_devices) { raw in
             for d in raw.bindMemory(to: PortDevice.self).prefix(Int(nport_devices)) where found.indices.contains(Int(d.port)) {
                 found[Int(d.port)].devices.append(DeviceReading(id: d.id, kind: d.kind, name: text(d.name), maker: text(d.maker), depth: Int(d.depth), link: some(d.link),
-                                                                read: some(d.in), write: some(d.out), screen: d.kind == DEVICE_DISPLAY ? screen(model: d.product) : nil))
+                                                                read: some(d.in), write: some(d.out), screen: d.kind == DEVICE_DISPLAY ? screen(model: d.product, serial: d.serial) : nil))
             }
         }
         return found
     }
 
-    private static func screen(model: Int64) -> String? {
+    /// The pixels of the panel, whatever size the user has scaled the picture to.
+    private static func screen(model: Int64, serial: Int64) -> String? {
         var ids = [CGDirectDisplayID](repeating: 0, count: 16), count: UInt32 = 0
         CGGetOnlineDisplayList(16, &ids, &count)
-        guard let id = ids.prefix(Int(count)).first(where: { Int64(CGDisplayModelNumber($0)) == model }), let mode = CGDisplayCopyDisplayMode(id) else { return nil }
-        let size = "\(mode.pixelWidth) × \(mode.pixelHeight)"
+        let same = ids.prefix(Int(count)).filter { Int64(CGDisplayModelNumber($0)) == model }
+        guard let id = same.first(where: { Int64(CGDisplaySerialNumber($0)) == serial }) ?? same.first, let mode = CGDisplayCopyDisplayMode(id) else { return nil }
+        let modes = CGDisplayCopyAllDisplayModes(id, nil) as? [CGDisplayMode] ?? []
+        let native: CGDisplayMode = modes.filter { $0.ioFlags & UInt32(kDisplayModeNativeFlag) != 0 }.max(by: { $0.pixelWidth < $1.pixelWidth }) ?? mode
+        let size = "\(native.pixelWidth) × \(native.pixelHeight)"
         return mode.refreshRate > 0 ? size + fmt(", %.0f Hz", mode.refreshRate) : size
     }
 }
