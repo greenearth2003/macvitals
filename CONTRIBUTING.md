@@ -42,6 +42,7 @@ For the ports, compare `macvitals --ports` with what is plugged in. For temperat
 
 ## Releasing
 
-1. Update `CHANGELOG.md` and the version in `Resources/Info.plist`.
-2. Run `make clean && make test && make dist`.
-3. Tag `vX.Y.Z`, and create a GitHub release with the three files in `build/dist`. The install commands in the README and the update button rely on the tag and on these names. The button offers whatever GitHub calls the latest release.
+1. Update `CHANGELOG.md` and the version in `Resources/Info.plist`, and merge that into `main`.
+2. Tag that commit `vX.Y.Z` and push the tag.
+
+`.github/workflows/release.yml` does the rest: it builds and tests the tag, attests the files, and creates the release with the notes from `CHANGELOG.md`. It stops if the tag does not match `Info.plist`, is not on `main`, or has no notes. `install.sh` and the update button rely on the tag and on the names of the files in `build/dist`. The button offers whatever GitHub calls the latest release.
