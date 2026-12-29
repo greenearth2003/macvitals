@@ -21,7 +21,8 @@ struct BatteryView: View {
                         ContentUnavailableView {
                             Label(tr("Too early to tell"), systemImage: "hourglass")
                         } description: {
-                            Text(tr("An estimate needs a battery older than six months with some wear on it. This one counts as in use since %@.", Format.day(b.since)))
+                            Text(b.wear.young ? tr("An estimate needs a battery older than six months. This one counts as in use since %@.", Format.day(b.since))
+                                 : tr("This battery has lost almost nothing so far, so there is nothing to base an estimate on."))
                         } actions: {
                             SincePicker(date: b.since, save: model.setSince) { Text(tr("Correct the Date…")) }.buttonStyle(.bordered)
                         }
@@ -41,7 +42,7 @@ struct BatteryView: View {
     private func health(_ b: Battery) -> some View {
         Card(title: tr("Capacity left"), trailing: { Text(tr("%d of %d mAh", b.wear.nominal, b.wear.design)).monospacedDigit() }) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Ticker(Format.percent(b.health), size: 46)
+                Ticker(Format.percent(b.health), size: 40)
                 Text(tr("of its capacity when new")).font(.system(size: 13)).foregroundStyle(Color.ink2)
             }
             CapacityBar(health: b.health, cycles: b.fromCycles(.likely))
@@ -71,7 +72,7 @@ struct BatteryView: View {
                 Fact(tr("Charge cycles"), tr("%d of %d", b.wear.cycles, b.wear.rated_cycles))
                 Fact(tr("Temperature now"), Format.temp1(feed.now.sensor(T_BATT)?.now))
                 Fact(tr("Average temperature"), Format.temp1(b.averageTemp))
-                Fact(tr("Age"), tr("%.1f years", b.wear.age))
+                Fact(tr("Age"), Format.age(b.wear.age))
                 if let source = feed.now.source { Fact(tr("Running on"), source.name).help(source.explanation) }
                 HStack {
                     Text(tr("In use since")).foregroundStyle(Color.ink2)
@@ -85,8 +86,8 @@ struct BatteryView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                if b.wear.age_guessed {
-                    Label(tr("Guessed from when this Mac was set up. Correct it if you know better."), systemImage: "info.circle")
+                if Int(b.wear.age_from) != AGE_TOLD {
+                    Label(Int(b.wear.age_from) == AGE_COUNTED ? tr("Counted by the battery itself. Correct it if you know better.") : tr("Guessed from when this Mac was set up. Correct it if you know better."), systemImage: "info.circle")
                         .font(.system(size: 11)).foregroundStyle(Color.ink2).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -110,7 +111,7 @@ struct BatteryView: View {
         return Card(title: tr("Where it is heading"), trailing: { Text(tr("estimate, not a measurement")) }) {
             VStack(alignment: .leading, spacing: 3) {
                 Live(tr("About %.0f%% lost over the next year", loss(.likely)))
-                    .font(.system(size: 22, weight: .semibold, design: .rounded)).foregroundStyle(Color.ink)
+                    .font(.system(size: 22, weight: .semibold)).foregroundStyle(Color.ink)
                 Live(tr("Anywhere from %.0f to %.0f%%.", loss(.best), loss(.worst)) + " " + eighty(b.years(.likely, to: 0.8, temp: temp)))
                     .font(.system(size: 13)).foregroundStyle(Color.ink2)
             }
@@ -132,8 +133,8 @@ struct BatteryView: View {
             Text(tr("%@ to %@", Format.percent(b.project(.worst, years: y, temp: temp)), Format.percent(b.project(.best, years: y, temp: temp)))).foregroundStyle(Color.ink2)
         }
         .font(.system(size: 11)).monospacedDigit().foregroundStyle(Color.ink)
-        .padding(8).background(.regularMaterial, in: .rect(cornerRadius: 7))
-        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Color.hairline))
+        .padding(8).background(.regularMaterial, in: .rect(cornerRadius: Radius.inner))
+        .overlay(RoundedRectangle(cornerRadius: Radius.inner).strokeBorder(Color.hairline))
     }
 
     @ViewBuilder private func slider(_ b: Battery) -> some View {
@@ -145,7 +146,7 @@ struct BatteryView: View {
                     if step != temp { temp = step }
                 }), in: 20...45) { Text(tr("Average battery temperature")) }
                     .labelsHidden().frame(maxWidth: 320).tint(.blue1)
-                Text(Format.temp0(temp ?? average)).font(.system(size: 15, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(Color.ink).frame(width: 52, alignment: .leading)
+                Text(Format.temp0(temp ?? average)).font(.system(size: 15, weight: .semibold)).monospacedDigit().foregroundStyle(Color.ink).frame(width: 52, alignment: .leading)
                 Button(tr("Use measured average")) { withAnimation(.value) { temp = nil } }
                     .controlSize(.small).opacity(temp == nil ? 0 : 1).disabled(temp == nil).animation(.easeOut(duration: 0.15), value: temp == nil)
                 Spacer()
@@ -188,21 +189,18 @@ struct BatteryView: View {
                 let t = b.averageTemp ?? 0, cooler = t - 5
                 let cost = { (temp: Double?) in (b.health - b.project(.likely, years: 1, temp: temp)) * 100 }
                 if t > 28, cost(nil) - cost(cooler) >= 0.1 {
-                    line("thermometer.medium", tr("Heat is the lever. At %@ instead of %@, the next year would cost about %.1f%% rather than %.1f%%.", Format.temp0(cooler), Format.temp0(t), cost(cooler), cost(nil)))
+                    line(tr("Heat is the lever. At %@ instead of %@, the next year would cost about %.1f%% rather than %.1f%%.", Format.temp0(cooler), Format.temp0(t), cost(cooler), cost(nil)))
                 }
-                line("arrow.triangle.2.circlepath", tr("%d cycles explain about %.1f of the %.1f points lost.", b.wear.cycles, cycle, total) + (cycle < total / 2 ? " " + tr("Age and heat did the rest.") : ""))
+                line(tr("%d cycles explain about %.1f of the %.1f points lost.", b.wear.cycles, cycle, total) + (cycle < total / 2 ? " " + tr("Age and heat did the rest.") : ""))
                 if let trend = b.trend {
-                    line("chart.line.downtrend.xyaxis", trend > 0 ? tr("Measured over %.0f days: %.1f%% lost per year.", b.wear.log_days, trend * 100) : tr("Measured over %.0f days: no measurable loss.", b.wear.log_days))
+                    line(trend > 0 ? tr("Measured over %.0f days: %.1f%% lost per year.", b.wear.log_days, trend * 100) : tr("Measured over %.0f days: no measurable loss.", b.wear.log_days))
                 } else {
-                    line("chart.line.downtrend.xyaxis", tr("A measured trend appears after 60 days of readings. So far: %.0f.", b.wear.log_days))
+                    line(tr("A measured trend appears after 60 days of readings. So far: %.0f.", b.wear.log_days))
                 }
             }
         }
     }
-    private func line(_ icon: String, _ text: String) -> some View {
-        Label { Text(text).foregroundStyle(Color.ink).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: icon).foregroundStyle(Color.ink2).frame(width: 18) }
-            .font(.system(size: 12))
-    }
+    private func line(_ text: String) -> some View { Text(text).font(.system(size: 12)).foregroundStyle(Color.ink).fixedSize(horizontal: false, vertical: true) }
 }
 
 /// A button that opens a calendar, with menus to jump by month and year.

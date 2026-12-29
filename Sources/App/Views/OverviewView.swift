@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One sentence on how the Mac is doing, a card for each thing measured, and the details of the chosen card.
+/// One sentence on how the Mac is doing, a reading for each thing measured, and the details of the chosen one.
 struct OverviewView: View {
     enum Metric: String, CaseIterable {
         case heat, cpu, gpu, memory, battery, power, network, disk
@@ -14,12 +14,13 @@ struct OverviewView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            summary.frame(height: 52)
-            VStack(spacing: 12) {
-                HStack(spacing: 12) { ForEach(Metric.allCases.prefix(4), id: \.self, content: card) }.frame(height: 124)
-                HStack(spacing: 12) { ForEach(Metric.allCases.suffix(4), id: \.self, content: card) }.frame(height: 124)
+            summary.frame(height: 46).padding(.bottom, 4)
+            VStack(spacing: 4) {
+                HStack(spacing: 4) { ForEach(Metric.allCases.prefix(4), id: \.self, content: reading) }.frame(height: 120)
+                HStack(spacing: 4) { ForEach(Metric.allCases.suffix(4), id: \.self, content: reading) }.frame(height: 120)
             }
-            details.frame(height: 400).guide(.heat)
+            .padding(Radius.card - Radius.inner).modifier(CardSurface())
+            details.frame(height: 440).guide(.heat)
         }
     }
 
@@ -28,9 +29,11 @@ struct OverviewView: View {
     private var summary: some View {
         let condition = s.condition
         return HStack(spacing: 12) {
-            Image(systemName: condition.icon).font(.system(size: 30)).foregroundStyle(condition.color).frame(width: 36)
             VStack(alignment: .leading, spacing: 2) {
-                Text(condition.sentence).font(.system(size: 20, weight: .semibold)).foregroundStyle(Color.ink)
+                HStack(spacing: 7) {
+                    Text(condition.sentence).font(.system(size: 22, weight: .semibold)).foregroundStyle(Color.ink)
+                    Image(systemName: condition.icon).font(.system(size: 15)).foregroundStyle(condition.color)
+                }
                 Text(facts).font(.system(size: 13)).monospacedDigit().foregroundStyle(Color.ink2)
             }
             .lineLimit(1).minimumScaleFactor(0.8).accessibilityElement(children: .combine)
@@ -42,16 +45,15 @@ struct OverviewView: View {
                 .buttonStyle(.plain).foregroundStyle(Color.blue1).padding(.trailing, 16)
             }
         }
-        .padding(.leading, 4)
         .animation(.easeInOut(duration: 0.3), value: condition)
     }
+    /// Only what the readings below do not say already.
     private var facts: String {
-        [s.sensor(T_HOT)?.now.map { tr("Hottest point %@", Format.temp0($0)) },
-         s.sensor(T_BATT)?.now.map { tr("battery %@", Format.temp0($0)) },
-         s.source.map { $0.short.prefix(1).lowercased() + $0.short.dropFirst() }].compactMap { $0 }.joined(separator: " · ")
+        let text = [s.thermal == 0 ? tr("Not throttling") : nil, s.sensor(T_HOT)?.max.map { tr("highest %@ since launch", Format.temp0($0)) }].compactMap { $0 }.joined(separator: " · ")
+        return text.prefix(1).uppercased() + text.dropFirst()
     }
 
-    // MARK: cards
+    // MARK: readings
 
     private struct Face {
         var icon: String, title: String, value: String, note: String
@@ -62,7 +64,7 @@ struct OverviewView: View {
         switch metric {
         case .heat:
             return Face(icon: "thermometer.medium", title: tr("Temperature"), value: s.sensor(T_HOT)?.now.map(Format.temp0) ?? "–", note: tr("Hottest point"),
-                        trace: h.cpuTemp, top: 120, level: s.sensor(T_HOT)?.level ?? .normal)
+                        trace: h.cpuTemp, top: heatTop, level: s.sensor(T_HOT)?.level ?? .normal)
         case .cpu:
             return Face(icon: "cpu", title: "CPU", value: s.ready ? Format.percent(s.cpu) : "–", note: tr("%d cores", s.cores.count), trace: h.cpu, top: 1)
         case .gpu:
@@ -77,7 +79,7 @@ struct OverviewView: View {
                         share: Double(s.batteryPercent ?? 0) / 100, level: s.batteryLow ? .hot : .normal)
         case .power:
             return Face(icon: "bolt", title: tr("System power"), value: Format.watts(s.systemWatts),
-                        note: s.source == .charging ? tr("Battery taking %@", Format.watts(abs(s.batteryWatts))) : s.source?.short ?? " ", trace: h.power)
+                        note: s.source == .charging ? tr("Battery taking %@", Format.watts(abs(s.batteryWatts))) : h.power.filter(\.isFinite).max().map { tr("Highest %@", Format.watts($0)) } ?? " ", trace: h.power)
         case .network:
             return Face(icon: "network", title: tr("Network"), value: Format.rate(s.netIn), note: tr("Up") + " " + Format.rate(s.netOut), trace: h.netIn)
         case .disk:
@@ -86,19 +88,24 @@ struct OverviewView: View {
         }
     }
 
-    private func card(_ metric: Metric) -> some View {
-        let face = face(metric), on = metric == chosen
+    /// The axis reaches 120 °C only when something gets that hot, so that everyday changes can be seen.
+    private var heatTop: Double { (h.cpuTemp.filter(\.isFinite).max() ?? 0) > 78 ? 120 : 80 }
+
+    private func reading(_ metric: Metric) -> some View {
+        let face = face(metric), on = metric == chosen, shape = RoundedRectangle(cornerRadius: Radius.inner, style: .continuous)
         return Button { chosen = metric } label: {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
-                    Image(systemName: face.icon).font(.system(size: 12, weight: .medium)).frame(width: 16)
-                    Text(face.title).font(.system(size: 13, weight: .medium)).lineLimit(1).minimumScaleFactor(0.85)
+                    Image(systemName: face.icon).font(.system(size: 12, weight: .medium)).foregroundStyle(on ? Color.blue1 : .ink2).frame(width: 16)
+                    Text(face.title).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.85)
                     Spacer(minLength: 0)
                     LevelIcon(level: face.level)
                 }
-                .foregroundStyle(on ? Color.blue1 : .ink2)
-                Ticker(face.value, size: 24).padding(.top, 6)
-                Text(face.note).font(.system(size: 11)).monospacedDigit().foregroundStyle(Color.ink2).lineLimit(1).minimumScaleFactor(0.85).padding(.top, 1)
+                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    Ticker(face.value, size: 28).fixedSize()
+                    Text(face.note).font(.system(size: 11)).monospacedDigit().foregroundStyle(Color.ink2).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                .padding(.top, 8)
                 Spacer(minLength: 4)
                 Group {
                     if let trace = face.trace {
@@ -107,19 +114,18 @@ struct OverviewView: View {
                         Meter(value: face.share, color: face.level.color).frame(maxHeight: .infinity, alignment: .bottom)
                     }
                 }
-                .frame(height: 28).accessibilityHidden(true)
+                .frame(height: 24).accessibilityHidden(true)
             }
-            .padding(12)
+            .padding(10)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(Color.card, in: .rect(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(on ? Color.blue1 : .hairline, lineWidth: on ? 2 : 1))
-            .hover(.rect(cornerRadius: 14, style: .continuous), on: !on, strength: 0.05)
+            .background(Color.blue1.opacity(on ? 0.12 : 0), in: shape)
+            .hover(shape, on: !on, strength: 0.05)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine).accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    // MARK: details of the chosen card
+    // MARK: details of the chosen reading
 
     @ViewBuilder private var details: some View {
         switch chosen {
@@ -165,43 +171,23 @@ struct OverviewView: View {
             if let color { Circle().fill(color).frame(width: 8, height: 8) }
             Fact(name, value)
         }
-        .font(.system(size: 13)).frame(maxHeight: 56)
+        .font(.system(size: 13)).frame(maxHeight: 72)
         .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
     }
 
     private var heat: some View {
-        Card(title: tr("Temperature"), trailing: { ThermalBadge(level: s.thermal) }) {
-            halves {
-                HeatMap(snapshot: s)
-                HStack(spacing: 0) {
-                    let hot = s.sensor(T_HOT)
-                    stat(tr("Hottest point"), hot?.now, level: hot?.level ?? .normal)
-                    stat(tr("Highest since launch"), hot?.max)
-                    stat(tr("SoC average"), s.sensor(T_SOC)?.now)
-                }
-            } _: {
-                plot(tr("Temperature"), [("CPU", .blue1, Format.temp1(h.cpuTemp.last), h.cpuTemp), (tr("Battery"), .aqua3, Format.temp1(h.batteryTemp.last), h.batteryTemp)], top: 120) { Format.temp0($0) }
+        Card(title: tr("Temperature"), trailing: { if s.thermal > 0 { ThermalBadge(level: s.thermal) } }) {
+            halves { HeatTable(snapshot: s) } _: {
+                plot(tr("Temperature"), [("CPU", .blue1, Format.temp1(h.cpuTemp.last), h.cpuTemp), (tr("Battery"), .aqua3, Format.temp1(h.batteryTemp.last), h.batteryTemp)], top: heatTop) { Format.temp0($0) }
             }
         }
-    }
-    private func stat(_ name: String, _ temp: Double?, level: SensorReading.Level = .normal) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(name).font(.system(size: 11)).foregroundStyle(Color.ink2)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Degrees(value: temp, size: 16)
-                LevelIcon(level: level)
-            }
-        }
-        .lineLimit(1)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
     }
 
     private var memory: some View {
         let parts: [(String, Color, Double)] = [(tr("Apps"), .blue1, s.memApp), (tr("Wired"), .blue1.opacity(0.65), s.memWired), (tr("Compressed"), .blue1.opacity(0.35), s.memCompressed)]
         return Card(title: tr("Memory"), trailing: { link(.processes) }) {
             halves {
-                BlockLayers(blocks: segments(parts.map { ($0.2 / s.memTotal, $0.1) })).clipShape(.rect(cornerRadius: 6)).frame(height: 24).accessibilityHidden(true)
+                BlockLayers(blocks: segments(parts.map { ($0.2 / s.memTotal, $0.1) })).clipShape(.rect(cornerRadius: Radius.small)).frame(height: 24).accessibilityHidden(true)
                 VStack(spacing: 0) {
                     ForEach(parts, id: \.0) { row($0.0, Format.bytes($0.2), $0.1) }
                     row(tr("Free"), Format.bytes(max(0, s.memTotal - s.memUsed)), .track)
@@ -266,75 +252,44 @@ struct ThermalBadge: View {
     }
 }
 
-/// The parts that get hot, laid out as in the Mac: chips above, battery below. Each tile takes on color,
-/// and its bar fills, as the part nears its own limit.
-struct HeatMap: View {
+/// The parts that get hot, one to a line. The bar fills, and takes on color, as a part nears its own limit.
+struct HeatTable: View {
     let snapshot: Snapshot
 
     var body: some View {
-        let chips = [(snapshot.slowKind, T_ECPU), (snapshot.fastKind, T_PCPU), ("GPU", T_GPU), ("SSD", T_SSD)]
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                ForEach(chips, id: \.0) { name, id in chip(name, snapshot.sensor(id)) }
+        let parts = [(snapshot.slowKind, T_ECPU), (snapshot.fastKind, T_PCPU), ("GPU", T_GPU), ("SSD", T_SSD), (tr("Battery"), T_BATT), (tr("SoC average"), T_SOC)].map { ($0.0, snapshot.sensor($0.1)) }
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Spacer()
+                Text(tr("Now")).frame(width: Self.now, alignment: .trailing)
+                Text(tr("Highest")).frame(width: Self.highest, alignment: .trailing)
             }
-            battery(snapshot.sensor(T_BATT)).frame(height: 88)
+            .font(.system(size: 11)).foregroundStyle(Color.ink2).lineLimit(1).padding(.bottom, 5)
+            ForEach(parts, id: \.0) { line($0.0, $0.1) }
         }
         .accessibilityElement()
         .accessibilityLabel(tr("Temperature by component"))
-        .accessibilityValue((chips.map { ($0.0, snapshot.sensor($0.1)) } + [(tr("Battery"), snapshot.sensor(T_BATT))]).map { "\($0) \(Format.temp($1?.now))" }.joined(separator: ", "))
+        .accessibilityValue(parts.map { "\($0.0) \(Format.temp($0.1?.now))" }.joined(separator: ", "))
     }
+    private static let now = 74.0, highest = 62.0
 
-    private func chip(_ name: String, _ r: SensorReading?) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(name).font(.system(size: 10.5, weight: .medium)).foregroundStyle(Color.ink2).lineLimit(2, reservesSpace: true)
-            Spacer(minLength: 0)
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Degrees(value: r?.now, size: 30, decimals: 0)
+    private func line(_ name: String, _ r: SensorReading?) -> some View {
+        HStack(spacing: 12) {
+            Text(name).foregroundStyle(Color.ink).frame(width: 118, alignment: .leading)
+            Meter(value: r?.heat ?? 0, color: (r?.level ?? .normal).color)
+            HStack(spacing: 4) {
                 LevelIcon(level: r?.level ?? .normal)
+                Live(Format.temp1(r?.now)).fontWeight(.semibold).foregroundStyle(Color.ink)
             }
-            Spacer(minLength: 0)
-            Meter(value: r?.heat ?? 0, color: (r?.level ?? .normal).color)
+            .frame(width: Self.now, alignment: .trailing)
+            Live(Format.temp1(r?.max)).foregroundStyle(Color.ink2).frame(width: Self.highest, alignment: .trailing)
         }
-        .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background { tint(r) }
+        .font(.system(size: 13)).lineLimit(1).minimumScaleFactor(0.8)
+        .frame(maxHeight: .infinity)
+        .contentShape(.rect)
+        .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
         .opacity(r?.now == nil ? 0.55 : 1)
         .help(note(r))
-    }
-
-    private func battery(_ r: SensorReading?) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(tr("Battery")).font(.system(size: 11, weight: .medium)).foregroundStyle(Color.ink2)
-                    Degrees(value: r?.now, size: 30)
-                }
-                Spacer()
-                if let r, r.now != nil {
-                    VStack(alignment: .trailing, spacing: 3) {
-                        HStack(spacing: 4) {
-                            if r.level == .normal { Image(systemName: "checkmark.circle.fill").font(.system(size: 11)).foregroundStyle(Color.good) } else { LevelIcon(level: r.level) }
-                            Text(r.level == .hot ? tr("Too hot") : r.level == .warm ? tr("Warm, ages faster") : tr("Normal")).font(.system(size: 12, weight: .medium)).foregroundStyle(Color.ink)
-                        }
-                        Live(tr("Highest %@", Format.temp1(r.max))).font(.system(size: 11)).foregroundStyle(Color.ink2)
-                    }
-                }
-            }
-            Spacer(minLength: 0)
-            Meter(value: r?.heat ?? 0, color: (r?.level ?? .normal).color)
-        }
-        .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { tint(r) }
-        .opacity(r?.now == nil ? 0.55 : 1)
-        .help(note(r))
-    }
-
-    /// Neutral until a part gets warm.
-    private func tint(_ r: SensorReading?) -> some View {
-        ZStack {
-            BlockLayers(blocks: [Block(frame: CGRect(x: 0, y: 0, width: 1, height: 1), color: .track.opacity(0.55), radius: 12),
-                                 Block(frame: CGRect(x: 0, y: 0, width: 1, height: 1), color: (r?.level ?? .normal).color.opacity(r?.level == .hot || r?.level == .warm ? 0.16 : 0), radius: 12)])
-            RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.hairline)
-        }
     }
     private func note(_ r: SensorReading?) -> String {
         guard let r, r.now != nil else { return tr("Asleep, or not readable on this Mac") }

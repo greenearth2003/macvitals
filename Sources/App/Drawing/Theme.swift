@@ -11,6 +11,7 @@ extension Color {
     static let card = dynamic(0xffffff, 0x191919)
     static let hairline = dynamic(0xe7e7e7, 0x303030)
     static let track = dynamic(0xececee, 0x2a2a2c)
+    static let chosen = dynamic(0xe3e3e7, 0x2e2e31)      // the open tab
     static let ink = dynamic(0x191919, 0xefefef)
     static let ink2 = dynamic(0x666666, 0x9c9c9c)
     static let metalLight = dynamic(0xeceef1, 0x5a5c61), metal = dynamic(0xd3d6db, 0x46484c), metalDark = dynamic(0xb9bdc4, 0x323437)
@@ -25,6 +26,9 @@ extension Color {
     static let warning = Color(red: 0.98, green: 0.70, blue: 0.08)
     static let critical = Color(red: 0.86, green: 0.24, blue: 0.24)
 }
+
+/// Corners come in three sizes. What lies inside a card is rounded less than the card, so that the corners run side by side.
+enum Radius { static let card = 14.0, inner = 8.0, small = 5.0 }
 
 extension Condition.Level {
     /// Blue is for data. Yellow and red only ever mean that something needs attention.
@@ -136,10 +140,14 @@ enum Format {
     static func temp0(_ t: Double) -> String { temp(t, space: " ") }
     static func temp1(_ t: Double?) -> String { temp(t, decimals: 1, space: " ") }
     static func watts(_ w: Double?) -> String { w.map { fmt("%.1f W", $0) } ?? "–" }
-    static func duration(_ minutes: Int) -> String { minutes >= 60 ? tr("%d h %d min", minutes / 60, minutes % 60) : tr("%d min", minutes) }
+    static func duration(_ minutes: Int) -> String { minutes >= 48 * 60 ? tr("%d days %d h", minutes / 1440, minutes % 1440 / 60) : minutes >= 60 ? tr("%d h %d min", minutes / 60, minutes % 60) : tr("%d min", minutes) }
     /// "9 h", or "3 days": how long something has lasted, without more detail than anyone needs.
     static func span(_ seconds: Double) -> String {
         seconds < 3600 ? tr("%d min", Int(seconds / 60)) : seconds < 48 * 3600 ? tr("%d h", Int(seconds / 3600)) : tr("%d days", Int(seconds / 86400))
+    }
+    static func age(_ years: Double) -> String {
+        let months = Int(years * 12)
+        return years >= 1 ? tr("%.1f years", years) : months > 1 ? tr("%d months", months) : months == 1 ? tr("1 month") : tr("Less than a month")
     }
     /// To five minutes, for what is only an estimate.
     static func rough(_ minutes: Int) -> String { duration(max(5, (minutes + 2) / 5 * 5)) }
@@ -173,7 +181,7 @@ struct Card<Content: View, Trailing: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.ink)
+                Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.ink)
                 Spacer(minLength: 8)
                 trailing.font(.system(size: 12)).foregroundStyle(Color.ink2)
             }
@@ -203,19 +211,16 @@ extension View {
     func hover(_ shape: some Shape, on: Bool = true, strength: Double = 0.08) -> some View { modifier(Hover(shape: shape, on: on, strength: strength)) }
     /// The same around a few words or an icon, without taking more room than they do.
     func hoverWords() -> some View {
-        padding(.horizontal, 7).padding(.vertical, 4).hover(.rect(cornerRadius: 7, style: .continuous)).padding(.horizontal, -7).padding(.vertical, -4)
+        padding(.horizontal, 7).padding(.vertical, 4).hover(.rect(cornerRadius: Radius.inner, style: .continuous)).padding(.horizontal, -7).padding(.vertical, -4)
     }
 }
 
+/// One quiet outline. A card does nothing when clicked, so it does not move under the pointer either.
 struct CardSurface: ViewModifier {
-    @State private var hovering = false
     func body(content: Content) -> some View {
         content
-            .background(Color.card, in: .rect(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.hairline))
-            .shadow(color: .black.opacity(hovering ? 0.10 : 0.04), radius: hovering ? 14 : 5, y: hovering ? 5 : 2)
-            .animation(.easeOut(duration: 0.2), value: hovering)
-            .onHover { hovering = $0 }
+            .background(Color.card, in: .rect(cornerRadius: Radius.card, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(Color.hairline))
     }
 }
 

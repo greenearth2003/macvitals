@@ -36,7 +36,7 @@ struct StorageView: View {
                     .font(.system(size: 12, weight: .medium)).foregroundStyle(Color.ink)
                 }
             }
-            BlockLayers(blocks: bar(used.map { ($0.2 / s.diskTotal, $0.1) })).clipShape(.rect(cornerRadius: 6)).frame(height: 22)
+            BlockLayers(blocks: bar(used.map { ($0.2 / s.diskTotal, $0.1) })).clipShape(.rect(cornerRadius: Radius.small)).frame(height: 22)
                 .accessibilityElement().accessibilityLabel(tr("Space")).accessibilityValue(tr("%@ in use", Format.percent(s.diskFraction)))
             VStack(spacing: 0) {
                 ForEach(used, id: \.0) { row($0.0, $0.1, $0.2) }
@@ -69,12 +69,9 @@ struct StorageView: View {
     private var drive: some View {
         let life = s.storage?.life, spare = s.storage?.spare
         return Card(title: "SSD", trailing: {
-            if let life {
-                let fine = life > 0.1 && (spare ?? 1) > 0.1
-                Label { Text(fine ? tr("Healthy") : tr("Worn out, back up your data")) } icon: {
-                    Image(systemName: fine ? "checkmark.circle.fill" : "exclamationmark.triangle.fill").foregroundStyle(fine ? Color.good : .critical)
-                }
-                .font(.system(size: 12, weight: .medium))
+            if let life, life <= 0.1 || (spare ?? 1) <= 0.1 {
+                Label { Text(tr("Worn out, back up your data")) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.critical) }
+                    .font(.system(size: 12, weight: .medium))
             }
         }) {
             VStack(spacing: 0) {

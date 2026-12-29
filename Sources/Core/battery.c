@@ -57,18 +57,30 @@ bool wear_set_since(int year, int month, int day) {
     return fclose(f) == 0;
 }
 
-time_t wear_since(bool *guessed) {
+// `hours`: how long the battery says it has been running, or NONE. Its gauge starts
+// before the Mac is first set up. Apple does not document this number, so what cannot be true is ignored.
+static bool plausible(double hours, int cycles) {
+    struct tm first = {.tm_year = 120, .tm_mday = 1, .tm_isdst = -1};  // no Mac with Apple silicon is older
+    return hours > 0 && time(NULL) - hours * 3600 >= mktime(&first) && cycles <= 3 * hours / 24 + 3;
+}
+
+static time_t wear_since(double hours, int cycles, int *from) {
     char path[1024];
     int year, month, day = 1;
     FILE *f = fopen(data_path("since", path), "r");
     int n = f ? fscanf(f, "%d-%d-%d", &year, &month, &day) : 0;
     if (f) fclose(f);
-    if (guessed) *guessed = n < 2;
     if (n >= 2) {
+        *from = AGE_TOLD;
         struct tm t = {.tm_year = year - 1900, .tm_mon = month - 1, .tm_mday = day, .tm_isdst = -1};
         return mktime(&t);
     }
-    // Best evidence without asking: the oldest trace of this Mac being set up.
+    if (plausible(hours, cycles)) {
+        *from = AGE_COUNTED;
+        return time(NULL) - (time_t)(hours * 3600);
+    }
+    // Otherwise the oldest trace of this Mac being set up. It may have been set up again long after it was new.
+    *from = AGE_GUESSED;
     time_t first = time(NULL);
     const char *traces[] = {"/var/db/.AppleSetupDone", getenv("HOME")};
     for (int i = 0; i < 2; i++) {
@@ -120,6 +132,27 @@ static void read_log(BatteryWear *w) {
     w->trend = w->log_days >= 60 && var > 0 ? -(n * sxy - sx * sy) / var : NONE;
 }
 
+static bool hours_of(io_registry_entry_t e, double *hours) {
+    int64_t v;
+    CFDictionaryRef data = IORegistryEntryCreateCFProperty(e, CFSTR("BatteryData"), NULL, 0);
+    bool dict = data && CFGetTypeID(data) == CFDictionaryGetTypeID();
+    bool found = dict && dict_num(CFDictionaryGetValue(data, CFSTR("LifetimeData")), CFSTR("TotalOperatingTime"), &v);
+    if (found) *hours = (double)v;
+    if (data) CFRelease(data);
+    return found;
+}
+
+// How long the battery has been running. macOS 27 keeps this with the pack, an entry below the battery.
+static double hours_counted(io_registry_entry_t battery) {
+    double hours = NONE;
+    io_iterator_t below;
+    if (hours_of(battery, &hours) || IORegistryEntryCreateIterator(battery, kIOServicePlane, kIORegistryIterateRecursively, &below)) return hours;
+    bool found = false;
+    for (io_registry_entry_t e; (e = IOIteratorNext(below)); IOObjectRelease(e)) found = found || hours_of(e, &hours);
+    IOObjectRelease(below);
+    return hours;
+}
+
 BatteryWear wear_read(void) {
     BatteryWear w = {.temp_now = NONE, .temp_avg = NONE, .health_macos = NONE, .trend = NONE, .rated_cycles = 1000};
     io_service_t e = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"));
@@ -136,6 +169,7 @@ BatteryWear wear_read(void) {
         if (dict_num(d, CFSTR("DesignCycleCount9C"), &v) && v > 0) w.rated_cycles = (int)v;
         CFRelease(d);
     }
+    double hours = hours_counted(e);
     IOObjectRelease(e);
     if (w.design <= 0 || (w.raw <= 0 && w.nominal <= 0)) return w;
     if (w.nominal <= 0) w.nominal = w.raw;
@@ -145,8 +179,10 @@ BatteryWear wear_read(void) {
     w.health_macos = macos_health();
     wear_set_scenarios(&w);
     w.temp_now = sensors[T_BATT].now;
-    w.age = (time(NULL) - wear_since(&w.age_guessed)) / YEAR;
-    w.reliable = w.age >= 0.5 && w.nominal <= 0.98 * w.design;
+    w.since = wear_since(hours, w.cycles, &w.age_from);
+    w.age = (time(NULL) - w.since) / YEAR;
+    w.young = w.age < 0.5;
+    w.reliable = !w.young && w.nominal <= 0.98 * w.design;
     read_log(&w);
     return w;
 }
@@ -233,9 +269,11 @@ void wear_report(void) {
         return;
     }
     static const int order[] = {WEAR_BEST, WEAR_LIKELY, WEAR_WORST};
-    char since[16];
-    time_t start = wear_since(NULL);
-    strftime(since, sizeof since, "%Y-%m", localtime(&start));
+    static const char *source[] = {"", " (counted by the battery itself)", " (guessed; correct it with --since YYYY-MM)"};
+    char since[16], age[24];
+    strftime(since, sizeof since, "%Y-%m", localtime(&w.since));
+    if (w.age >= 1) snprintf(age, sizeof age, "%.1f years", w.age);
+    else snprintf(age, sizeof age, "%d months", (int)(w.age * 12));
 
     puts("Battery now");
     printf("  Design capacity      %5d mAh\n", w.design);
@@ -244,10 +282,10 @@ void wear_report(void) {
     if (w.health_macos > 0) printf("  macOS reports                    %.0f%%\n", w.health_macos * 100);
     printf("  Cycles               %5d of %d rated\n", w.cycles, w.rated_cycles);
     if (w.temp_now > 0) printf("  Temperature          %5.1f °C now, %.1f °C average of %d reading%s\n", w.temp_now, w.temp_avg, w.temp_samples, w.temp_samples == 1 ? "" : "s");
-    printf("  In use since         %s     %.1f years%s\n", since, w.age, w.age_guessed ? " (guessed; correct it with --since YYYY-MM)" : "");
+    printf("  In use since         %s     %s%s\n", since, age, source[w.age_from]);
 
     if (!w.reliable) {
-        puts("\nToo new, or too little wear, to extrapolate from. Check again when it is older than six months.");
+        puts(w.young ? "\nToo new to extrapolate from. Check again when it is older than six months." : "\nIt has lost almost nothing so far, so there is nothing to extrapolate from.");
         return;
     }
     double cycle = wear_from_cycles(&w, WEAR_LIKELY);

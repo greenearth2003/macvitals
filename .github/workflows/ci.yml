@@ -2,9 +2,14 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**"]  # nothing there is built or tested
   pull_request:
+    paths-ignore: ["**.md", "docs/**"]
 permissions:
   contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true  # a newer commit is what matters
 jobs:
   build:
     runs-on: macos-15

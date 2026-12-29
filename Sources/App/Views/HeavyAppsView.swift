@@ -7,16 +7,17 @@ struct HeavyApps: View {
 
     var body: some View {
         Card(title: tr("Apps that weigh the most"), trailing: { HStack(spacing: 8) { status.lineLimit(1); Explain() } }) {
-            HStack(spacing: 10) {
+            HStack(spacing: 16) {
                 if watch.heaviest.isEmpty {
                     Text(tr("Measuring…")).font(.system(size: 13)).foregroundStyle(Color.ink2).frame(maxWidth: .infinity)
                 } else {
                     ForEach(watch.heaviest) { app in
+                        if app.id != watch.heaviest.first?.id { Rectangle().fill(Color.hairline).frame(width: 1) }
                         Tile(app: app, light: watch.lights[app.id]?.speed, icon: model.icon(for: app.id), enabled: watch.job?.underWay != true, ask: { watch.ask(app, $0) }, stopLight: { watch.stopLight(app.id) })
                     }
                 }
             }
-            .frame(height: 130)
+            .frame(height: 116)
             if !others.isEmpty { alsoLight }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -150,11 +151,7 @@ private struct Tile: View {
                 if let light { HStack(spacing: 4) { Image(systemName: "leaf.fill").foregroundStyle(Color.good); Text(speed(light)) }.help(facts) } else { Text(facts) }
             }
             .font(.system(size: 11)).monospacedDigit().foregroundStyle(Color.ink2).padding(.top, 5)
-            HStack(spacing: 4) {
-                if app.advice != nil { Image(systemName: "lightbulb.fill").font(.system(size: 11)).foregroundStyle(Color.warning) }
-                if app.block != nil { Image(systemName: "hand.raised").font(.system(size: 11)) }
-                Text(app.block.map(reason) ?? state)
-            }
+            Text(app.block.map(reason) ?? state)
             .font(.system(size: 12)).monospacedDigit().foregroundStyle(app.advice == nil && app.block == nil ? Color.ink2 : .ink)
             .padding(.top, 3)
             if let block = app.block { Text(remedy(block)).font(.system(size: 11)).foregroundStyle(Color.ink2).padding(.top, 2) }
@@ -174,9 +171,7 @@ private struct Tile: View {
             .controlSize(.small).disabled(!enabled)
         }
         .lineLimit(1).minimumScaleFactor(0.85).foregroundStyle(Color.ink)
-        .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.track.opacity(0.5), in: .rect(cornerRadius: 10, style: .continuous))
         .accessibilityElement(children: .contain).accessibilityLabel(app.name)
     }
 

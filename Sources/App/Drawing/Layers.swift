@@ -89,10 +89,6 @@ struct Pill: NSViewRepresentable {
     }
     func makeNSView(context: Context) -> Highlight {
         let view = Highlight()
-        view.layer?.masksToBounds = false
-        view.pill.shadowOpacity = 0.12
-        view.pill.shadowRadius = 3
-        view.pill.shadowOffset = CGSize(width: 0, height: 1)
         view.layer?.addSublayer(view.pill)
         return view
     }
@@ -104,8 +100,9 @@ struct Pill: NSViewRepresentable {
     private func draw(_ view: Highlight, _ duration: Double) {
         view.update(duration) {
             view.pill.frame = frame
-            view.pill.cornerRadius = frame.height / 2
-            view.pill.backgroundColor = NSColor(Color.card).cgColor
+            view.pill.cornerRadius = Radius.inner
+            view.pill.cornerCurve = .continuous
+            view.pill.backgroundColor = NSColor(Color.chosen).cgColor
         }
     }
 }
@@ -251,7 +248,7 @@ struct Degrees: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: size * 0.14) {
             Ticker(value.map { fmt("%.*f", decimals, TemperatureUnit.current.from(celsius: $0)) } ?? "–", size: size)
-            if value != nil { Text(verbatim: TemperatureUnit.current.symbol).font(.system(size: max(11, size * 0.52), weight: .medium, design: .rounded)).foregroundStyle(Color.ink2) }
+            if value != nil { Text(verbatim: TemperatureUnit.current.symbol).font(.system(size: max(11, size * 0.52))).foregroundStyle(Color.ink2) }
         }
         .fixedSize()
         .accessibilityElement().accessibilityLabel(Format.temp1(value))
@@ -265,7 +262,7 @@ struct Ticker: View {
     init(_ text: String, size: CGFloat) { (self.text, self.size) = (text, size) }
     var body: some View {
         DigitLayers(text: text, size: size)
-            .alignmentGuide(.firstTextBaseline) { $0.height + NSFont.systemFont(ofSize: size, weight: .semibold).descender }
+            .alignmentGuide(.firstTextBaseline) { $0.height + NSFont.systemFont(ofSize: size, weight: .medium).descender }
             .accessibilityElement().accessibilityLabel(text)
     }
 }
@@ -287,8 +284,7 @@ private struct DigitLayers: NSViewRepresentable {
     }
     private var font: NSFont {
         if let known = Cache.fonts[size] { return known }
-        let base = NSFont.monospacedDigitSystemFont(ofSize: size, weight: .semibold)
-        let font = base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } ?? base
+        let font = NSFont.monospacedDigitSystemFont(ofSize: size, weight: .medium)
         Cache.fonts[size] = font
         return font
     }
