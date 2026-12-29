@@ -1,4 +1,5 @@
 // Tests how the numbers of the system are picked out. Uses the processes of this Mac, but no sensors.
+#define smc_float made_up_sensor
 #include "../Sources/Core/vitals.c"  // for its static functions
 
 #include <signal.h>
@@ -29,6 +30,45 @@ static bool counts(const char *name) {
 static void interfaces_are_chosen(void) {
     check(counts("en0") && counts("en12"), "Wi-Fi and Ethernet count");
     check(!counts("utun3") && !counts("bridge0") && !counts("lo0") && !counts("e"), "tunnels, bridges and the Mac itself do not");
+}
+
+static struct { const char *key; double temp; } made_up[8];
+
+bool made_up_sensor(uint32_t key, double *value) {
+    for (int i = 0; i < 8 && made_up[i].key; i++)
+        if (smc_code(made_up[i].key) == key) return *value = made_up[i].temp, true;
+    return false;
+}
+
+static void measure_chip(const char *chip) {
+    strlcpy(vitals.chip, chip, sizeof vitals.chip);
+    for (int i = 0; i < T_COUNT; i++) sensors[i].now = sensors[i].max = NONE, sensors[i].seen = 0;
+    sensors[T_PCPU].keys = sensors[T_ECPU].keys = sensors[T_GPU].keys = NULL;
+    choose_sensor_keys();
+    sample_temps(S_TEMPS);
+}
+
+static bool reads(int sensor, double temp) { return fabs(sensors[sensor].now - temp) < 0.01; }
+
+static void temperatures_fit_the_chip(void) {
+    // An M5 under load.
+    memcpy(made_up, (typeof(made_up)){{"Tp00", 80}, {"Tp0O", 84}, {"Te04", 70}, {"Te08", 68}, {"Tg0U", 72}, {"TPD0", 66}, {"TVD0", 88}, {"TH0x", 95}}, sizeof made_up);
+    measure_chip("Apple M5");
+    check(reads(T_PCPU, 82) && reads(T_ECPU, 69), "M5: super and efficiency cores by their own sensors");
+    check(reads(T_HOT, 88) && sensors[T_HOT].max == sensors[T_HOT].now, "M5: the hottest point, and the highest so far");
+    made_up[6].temp = 60, sample_temps(S_TEMPS);
+    check(reads(T_HOT, 84) && sensors[T_HOT].max == 88, "never below a single sensor of the chip, nor that of the SSD; the highest stays");
+    measure_chip("Apple M5 Max");
+    check(reads(T_PCPU, 80) && reads(T_ECPU, 84), "M5 Max: super and performance cores");
+
+    memcpy(made_up, (typeof(made_up)){{"Tp01", 90}, {"Te05", 85}, {"TPD0", 70}, {"TVD0", 78}, {"TCMz", 102}}, sizeof made_up);
+    measure_chip("Apple M4");
+    check(reads(T_HOT, 102), "M4: the hottest point has a sensor of its own");
+    made_up[4].temp = 0, made_up[3].temp = 0;
+    measure_chip("Apple M4");
+    check(reads(T_HOT, 90), "without such a sensor, the hottest one that was read");
+    measure_chip("Apple M99");
+    check(reads(T_HOT, 70) && sensors[T_PCPU].now < 0, "an unknown chip still has a hottest point");
 }
 
 static Proc *listed(int pid) {
@@ -72,6 +112,7 @@ static void processes_are_followed(void) {
 int main(void) {
     channels_are_told_apart();
     interfaces_are_chosen();
+    temperatures_fit_the_chip();
     processes_are_followed();
     printf("%d failed\n", failures);
     return failures != 0;

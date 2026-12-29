@@ -2,6 +2,11 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.2.1] - 2026-12-29
+
+- Fixed: "Hottest point" and "Highest since launch" stayed empty on a MacBook Air M5, which has no sensor of the name that the M4 uses. It now shows the chip's own figure for its hottest point. Macs with neither sensor show the hottest one that could be read, so these two are only empty if no temperature of the chip can be read at all.
+- Fixed: on an M5, the temperature of the efficiency cores (CPU E) came mostly from sensors on the super cores, and was too high under load. M5 Pro and Max have other cores, and keep their list of sensors, which has not been checked.
+
 ## [2.2.0] - 2026-12-29
 
 - An iPhone or iPad on a cable shows its exact model, such as "iPhone XS Max", how full its battery is, and roughly how long until it is full. It has to be unlocked and trust this Mac. Checked with an iPhone XS Max.

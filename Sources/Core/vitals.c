@@ -37,7 +37,7 @@ double now_s(void) { return clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1e9; }
 Sensor sensors[T_COUNT] = {
     [T_PCPU] = {.name = "CPU P", .warn = 80, .crit = 95, .now = NONE, .max = NONE},
     [T_ECPU] = {.name = "CPU E", .warn = 80, .crit = 95, .now = NONE, .max = NONE},
-    [T_HOT]  = {.name = "Hotspot", .keys = "TCMz", .warn = 100, .crit = 110, .now = NONE, .max = NONE},
+    [T_HOT]  = {.name = "Hotspot", .warn = 100, .crit = 110, .now = NONE, .max = NONE},
     [T_GPU]  = {.name = "GPU", .warn = 80, .crit = 95, .now = NONE, .max = NONE},
     [T_SOC]  = {.name = "SoC", .keys = "TPD0 TPD1 TPD2 TPD3 TPD4 TPD5 TPD6 TPD7 TPD8 TPD9", .warn = 75, .crit = 90, .now = NONE, .max = NONE},
     [T_SSD]  = {.name = "SSD", .keys = "TH0x", .warn = 60, .crit = 75, .now = NONE, .max = NONE},
@@ -45,15 +45,18 @@ Sensor sensors[T_COUNT] = {
 };
 
 // SMC keys are undocumented and differ per chip. The table is based on the one in the Stats project
-// (github.com/exelban/stats, see THIRD_PARTY_NOTICES.md). Only M4 and the CPU keys
+// (github.com/exelban/stats, see THIRD_PARTY_NOTICES.md). Only M4, M5 and the CPU keys
 // of a MacBook Air M2 were checked on real hardware.
-// Keys a machine does not have are skipped.
+// Keys a machine does not have are skipped. The last entry that a chip's name starts with counts.
 static const struct { const char *chip, *pcpu, *ecpu, *gpu; } CHIP_KEYS[] = {
     {"Apple M1", "Tp01 Tp05 Tp0D Tp0H Tp0L Tp0P Tp0X Tp0b", "Tp09 Tp0T", "Tg05 Tg0D Tg0L Tg0T"},
     {"Apple M2", "Tp01 Tp05 Tp09 Tp0D Tp0X Tp0b Tp0f Tp0j", "Tp1h Tp1t Tp1p Tp1l Te05", "Tg0f Tg0j"},
     {"Apple M3", "Tf04 Tf09 Tf0A Tf0B Tf0D Tf0E Tf44 Tf49 Tf4A Tf4B Tf4D Tf4E", "Te05 Te0L Te0P Te0S", "Tf14 Tf18 Tf19 Tf1A Tf24 Tf28 Tf29 Tf2A"},
     {"Apple M4", "Tp01 Tp05 Tp09 Tp0D Tp0V Tp0Y Tp0b Tp0e", "Te05 Te09 Te0H Te0S", "Tg0G Tg0H Tg0K Tg0L Tg0d Tg0e Tg0j Tg0k Tg1U Tg1k"},
-    {"Apple M5", "Tp00 Tp04 Tp08 Tp0C Tp0G Tp0K", "Tp0O Tp0R Tp0U Tp0X Tp0a Tp0d Tp0g Tp0j Tp0m Tp0p Tp0u Tp0y", "Tg0U Tg0X Tg0d Tg0g Tg0j Tg1Y Tg1c Tg1g"},
+    // Two sensors on each of the four super cores. The Te keys follow the load of the efficiency cores.
+    {"Apple M5", "Tp00 Tp04 Tp0C Tp0G Tp0O Tp0R Tp0X Tp0a", "Te04 Te08 Te0C Te0R", "Tg0U Tg0X Tg0d Tg0g Tg0j Tg1Y Tg1c Tg1g"},
+    // With the space, this is M5 Pro and Max: more super cores, and performance cores instead of efficiency cores.
+    {"Apple M5 ", "Tp00 Tp04 Tp08 Tp0C Tp0G Tp0K", "Tp0O Tp0R Tp0U Tp0X Tp0a Tp0d Tp0g Tp0j Tp0m Tp0p Tp0u Tp0y", "Tg0U Tg0X Tg0d Tg0g Tg0j Tg1Y Tg1c Tg1g"},
     {"Apple M6", "Tp0j Tp0g Tp09 Tp07", "Te07 Te08 Te09 Te0c Te0h Te0i", "Tg1e Tg0d Tg0c Tg0b Tg1c Tg1d Tg07 Tg1f Tg09 Tg0a Tg1g"},
     {"Apple A18 Pro", "Tp05 Tp0D", "Te05 Te0S", "Tg05 Tg0D Tg0L Tg0e"},  // MacBook Neo
 };
@@ -67,8 +70,11 @@ static void choose_sensor_keys(void) {
     }
 }
 
+// A sleeping GPU or CPU cluster reports about 0 or below.
+static bool plausible(double temp) { return temp > 10 && temp < 130; }
+
 // Average of the "PMU tdie" HID sensors: works on every Apple Silicon chip, so it stands in
-// for the SoC temperature where the SMC keys above are missing.
+// for the SoC temperature where the SMC keys above are missing. Raises `top` to the hottest of them.
 typedef struct __IOHIDEvent *HIDEvent;
 typedef struct __IOHIDServiceClient *HIDService;
 typedef struct __IOHIDEventSystemClient *HIDClient;
@@ -79,7 +85,7 @@ extern HIDEvent IOHIDServiceClientCopyEvent(HIDService, int64_t, int32_t, int64_
 extern CFTypeRef IOHIDServiceClientCopyProperty(HIDService, CFStringRef);
 extern double IOHIDEventGetFloatValue(HIDEvent, int32_t);
 
-static double hid_die_temp(void) {
+static double hid_die_temp(double *top) {
     static HIDClient client;
     if (!client) {
         int page = 0xff00, usage = 5;  // Apple vendor page, temperature sensor
@@ -99,7 +105,7 @@ static double hid_die_temp(void) {
         if (name && CFStringFind(name, CFSTR("tdie"), 0).location != kCFNotFound) {
             HIDEvent event = IOHIDServiceClientCopyEvent(service, 15, 0, 0);
             double v = event ? IOHIDEventGetFloatValue(event, 15 << 16) : 0;
-            if (v > 10 && v < 130) sum += v, n++;
+            if (plausible(v)) sum += v, n++, *top = fmax(*top, v);
             if (event) CFRelease(event);
         }
         if (name) CFRelease(name);
@@ -108,26 +114,43 @@ static double hid_die_temp(void) {
     return n ? sum / n : NONE;
 }
 
-// A sleeping GPU or CPU cluster reports about 0 or below. Keep its last reading for a while.
+// Without a reading, the last one is kept for a while: parts of the chip sleep.
 #define STALE_AFTER 30
 
+static void keep_temp(Sensor *s, double temp, double t) {
+    s->stale = temp < 0;
+    if (!s->stale) s->now = temp, s->seen = t;
+    else if (t - s->seen > STALE_AFTER) s->now = NONE;
+    if (s->now > s->max) s->max = s->now;
+}
+
+// The hottest point of the chip. `top` is the hottest of the sensors that were read one by one.
+static double hottest_point(double top) {
+    double v;
+    // On an M4 this is the hottest of all CPU and GPU sensors, also those not in the table above.
+    if (smc_float(smc_code("TCMz"), &v) && plausible(v)) return v;
+    // On an M5 this is the hottest of the CPU, GPU and Neural Engine by the chip's own estimate, a few degrees
+    // above any single sensor. On an M4 it is lower than those, so it only counts where it is higher.
+    if (smc_float(smc_code("TVD0"), &v) && plausible(v)) top = fmax(top, v);
+    return top > 0 ? top : NONE;
+}
+
 static void sample_temps(int what) {
-    double t = now_s();
+    double t = now_s(), top = 0;
     for (int i = 0; i < T_COUNT; i++) {
         bool wanted = what & S_TEMPS || (i == T_BATT && what & S_TEMP_BATT)
                    || (what & S_TEMP_CPU && (i == T_PCPU || (i == T_SOC && sensors[T_PCPU].now < 0)));
-        if (!wanted) continue;
+        if (!wanted || i == T_HOT) continue;
         Sensor *s = &sensors[i];
-        double sum = 0, v;
+        double sum = 0, hottest = 0, v;
         int n = 0;
         for (const char *k = s->keys ? s->keys : ""; *k; k += k[4] ? 5 : 4)
-            if (smc_float(smc_code(k), &v) && v > 10 && v < 130) sum += v, n++;
-        if (!n && i == T_SOC && (v = hid_die_temp()) > 0) sum = v, n = 1;
-        s->stale = !n;
-        if (n) s->now = sum / n, s->seen = t;
-        else if (t - s->seen > STALE_AFTER) s->now = NONE;
-        if (s->now > s->max) s->max = s->now;
+            if (smc_float(smc_code(k), &v) && plausible(v)) sum += v, n++, hottest = fmax(hottest, v);
+        if (!n && i == T_SOC && (v = hid_die_temp(&hottest)) > 0) sum = v, n = 1;
+        if (i != T_SSD && i != T_BATT) top = fmax(top, hottest);
+        keep_temp(s, n ? sum / n : NONE, t);
     }
+    if (what & S_TEMPS) keep_temp(&sensors[T_HOT], hottest_point(top), t);
 }
 
 // ---------------------------------------------------------------- state
