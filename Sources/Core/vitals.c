@@ -3,7 +3,7 @@
 //   temperatures, total power   AppleSMC (read-only)
 //   GPU power, CPU frequency    IOReport (private library, weakly linked)
 //   CPU / memory / network      Mach and sysctl
-//   GPU load, disk, battery     IORegistry
+//   GPU load, disk, battery     IORegistry, also for the GPU time of each process
 //   processes                   libproc for those of this user, /bin/ps (setuid root) for the others
 
 #include "vitals.h"
@@ -11,6 +11,7 @@
 #include "ioreport.h"
 #include "ports.h"
 #include "smc.h"
+#include "storage.h"
 
 #include <IOKit/IOKitLib.h>
 #include <IOKit/ps/IOPSKeys.h>
@@ -162,6 +163,8 @@ static bool sort_mem;
 
 double vitals_core(int i) { return i >= 0 && i < vitals.cores ? vitals.core[i] : 0; }
 const char *vitals_core_name(int i) { return i >= 0 && i < MAX_CORES ? vitals.core_name[i] : ""; }
+double vitals_gpu_clock(int i) { return i >= 0 && i < vitals.gpu_clocks ? vitals.gpu_clock[i] : 0; }
+double vitals_gpu_share(int i) { return i >= 0 && i < vitals.gpu_clocks ? vitals.gpu_share[i] : 0; }
 const char *vitals_slow_name(void) { return vitals.slow_name; }
 const char *vitals_fast_name(void) { return vitals.fast_name; }
 const char *vitals_proc_name(int i) { return procs[i].name; }
@@ -175,7 +178,7 @@ static IOReportSub report;
 static CFMutableDictionaryRef report_channels;
 static CFDictionaryRef report_last;
 static double report_time;
-static uint32_t freq_e[32], freq_p[32];  // kHz per performance state
+static uint32_t freq_e[32], freq_p[32], freq_gpu[32];  // kHz per performance state
 
 static void cstr(CFStringRef s, char *buf, size_t n) {
     buf[0] = 0;
@@ -196,12 +199,19 @@ static void load_freq_table(io_service_t pmgr, CFStringRef key, uint32_t out[32]
     CFRelease(data);
 }
 
-typedef enum { CHANNEL_NONE, CHANNEL_GPU, CHANNEL_ECPU, CHANNEL_PCPU } Channel;
+static double highest(const uint32_t table[32]) {
+    uint32_t top = 0;
+    for (int i = 0; i < 32; i++) if (table[i] > top) top = table[i];
+    return top ? top / 1e6 : NONE;
+}
+
+typedef enum { CHANNEL_NONE, CHANNEL_GPU, CHANNEL_GPU_CLOCK, CHANNEL_ECPU, CHANNEL_PCPU } Channel;
 
 // Cores are called ECPU0, PACC0_PCPU0 or DIE_1_PCPU1_CPU0, depending on the chip. The middle tier of newer chips (MCPU)
 // is left out: which frequency table it uses is not known for all of them.
 static Channel channel_kind(const char *name, bool energy) {
     if (energy) return strcmp(name, "GPU Energy") ? CHANNEL_NONE : CHANNEL_GPU;
+    if (!strcmp(name, "GPUPH")) return CHANNEL_GPU_CLOCK;
     return strstr(name, "PCPU") ? CHANNEL_PCPU : strstr(name, "ECPU") ? CHANNEL_ECPU : CHANNEL_NONE;
 }
 
@@ -215,15 +225,23 @@ static void keep_channels(CFDictionaryRef group, bool energy, CFMutableArrayRef 
     }
 }
 
+// The table starts with a zero for "off". P1 is the clock speed after it.
+static void list_gpu_clocks(void) {
+    vitals.gpu_clocks = 0;
+    for (int i = 0; i < 32; i++) if (freq_gpu[i]) vitals.gpu_clock[vitals.gpu_clocks++] = freq_gpu[i] / 1e6;
+}
+
 static void report_open(void) {
     if (!IOReportCopyChannelsInGroup || !IOReportCreateSubscription) return;
     CFDictionaryRef energy = IOReportCopyChannelsInGroup(CFSTR("Energy Model"), NULL, 0, 0, 0);
     CFDictionaryRef cores = IOReportCopyChannelsInGroup(CFSTR("CPU Stats"), CFSTR("CPU Core Performance States"), 0, 0, 0);
+    CFDictionaryRef gpu = IOReportCopyChannelsInGroup(CFSTR("GPU Stats"), CFSTR("GPU Performance States"), 0, 0, 0);
     if (energy && cores) {
         // Every sample copies all channels of the subscription, and the energy group alone has more than a hundred.
         CFMutableArrayRef kept = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
         keep_channels(energy, true, kept);
         keep_channels(cores, false, kept);
+        if (gpu) keep_channels(gpu, false, kept);
         CFMutableDictionaryRef wanted = CFDictionaryCreateMutableCopy(NULL, 0, energy);
         CFDictionarySetValue(wanted, CFSTR("IOReportChannels"), kept);
         if (CFArrayGetCount(kept)) report = IOReportCreateSubscription(NULL, wanted, &report_channels, 0, NULL);
@@ -232,6 +250,7 @@ static void report_open(void) {
     }
     if (energy) CFRelease(energy);
     if (cores) CFRelease(cores);
+    if (gpu) CFRelease(gpu);
 
     io_iterator_t it;
     if (IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("AppleARMIODevice"), &it)) return;
@@ -240,16 +259,41 @@ static void report_open(void) {
         if (IORegistryEntryGetName(e, name) || (strcmp(name, "pmgr") && strcmp(name, "pmgr-child"))) continue;
         load_freq_table(e, CFSTR("voltage-states1-sram"), freq_e);
         load_freq_table(e, CFSTR("voltage-states5-sram"), freq_p);
+        load_freq_table(e, CFSTR("voltage-states9"), freq_gpu);
     }
     IOObjectRelease(it);
+    vitals.max_e = highest(freq_e), vitals.max_p = highest(freq_p);
+    list_gpu_clocks();
 }
 
 // What a channel means does not change, and working it out takes longer than reading it.
-typedef struct { char name[64]; Channel kind; double scale; int states; uint32_t khz[64]; } KnownChannel;
+typedef struct { char name[64]; Channel kind; double scale; int states; uint32_t khz[64]; int gpu_state[64]; } KnownChannel;
+
+// 0 while the GPU is off, or the number of its clock speed, counted from 1. States are called OFF, P1, P2 and so on.
+static int gpu_state(const char *name) {
+    int v;
+    return sscanf(name, "P%d", &v) == 1 && v > 0 ? v : 0;
+}
+
+// `spent` is the time in each state: 0 is off, the rest are the clock speeds.
+static void sum_up_gpu(const double spent[64]) {
+    double total = 0, active = 0, weighted = 0;
+    for (int i = 0; i < 64; i++) total += spent[i];
+    memset(vitals.gpu_share, 0, sizeof vitals.gpu_share);
+    vitals.gpu_ghz = NONE, vitals.gpu_off = total > 0 ? spent[0] / total : 1;
+    for (int i = 0; i < vitals.gpu_clocks && total > 0; i++) {
+        vitals.gpu_share[i] = spent[i + 1] / total;
+        active += spent[i + 1];
+        weighted += spent[i + 1] * vitals.gpu_clock[i];
+    }
+    if (active > 0) vitals.gpu_ghz = weighted / active;
+    // The registry measures over a time of its own, which says something else whenever the load changes.
+    if (total > 0 && vitals.gpu_clocks) vitals.gpu = 1 - vitals.gpu_off;
+}
 
 static const KnownChannel *know_channel(CFDictionaryRef ch, CFIndex i) {
-    static KnownChannel known[MAX_CORES + 1], spare;
-    KnownChannel *k = i <= MAX_CORES ? &known[i] : &spare;
+    static KnownChannel known[MAX_CORES + 2], spare;
+    KnownChannel *k = i < MAX_CORES + 2 ? &known[i] : &spare;
     char name[64], text[32];
     cstr(IOReportChannelGetChannelName(ch), name, sizeof name);
     if (name[0] && !strcmp(k->name, name)) return k;
@@ -265,13 +309,14 @@ static const KnownChannel *know_channel(CFDictionaryRef ch, CFIndex i) {
     for (k->states = 0; k->states < states && k->states < 64; k->states++) {
         int v;
         cstr(IOReportStateGetNameForIndex(ch, k->states), text, sizeof text);
-        if (sscanf(text, "V%d", &v) == 1 && v >= 0 && v < 32) k->khz[k->states] = table[v];
+        if (k->kind == CHANNEL_GPU_CLOCK) k->gpu_state[k->states] = gpu_state(text);
+        else if (sscanf(text, "V%d", &v) == 1 && v >= 0 && v < 32) k->khz[k->states] = table[v];
     }
     return k;
 }
 
 static void sample_report(void) {
-    vitals.gpu_w = vitals.ghz_e = vitals.ghz_p = NONE;
+    vitals.gpu_w = vitals.ghz_e = vitals.ghz_p = vitals.gpu_ghz = NONE;
     if (!report) return;
     CFDictionaryRef cur = IOReportCreateSamples(report, report_channels, NULL);
     if (!cur) return;
@@ -282,12 +327,14 @@ static void sample_report(void) {
     report_time = t;
     if (!delta) return;
 
-    double active[2] = {0}, weighted[2] = {0};
+    double active[2] = {0}, weighted[2] = {0}, gpu[64] = {0};
     CFArrayRef list = CFDictionaryGetValue(delta, CFSTR("IOReportChannels"));
     for (CFIndex i = 0; list && i < CFArrayGetCount(list); i++) {
         CFDictionaryRef ch = CFArrayGetValueAtIndex(list, i);
         const KnownChannel *known = know_channel(ch, i);
         if (known->kind == CHANNEL_GPU) vitals.gpu_w = IOReportSimpleGetIntegerValue(ch, 0) * known->scale / dt;
+        if (known->kind == CHANNEL_GPU_CLOCK)
+            for (int j = 0; j < known->states; j++) gpu[known->gpu_state[j] & 63] += IOReportStateGetResidency(ch, j);
         int p = known->kind == CHANNEL_PCPU;
         for (int j = 0; j < known->states; j++) {
             if (!known->khz[j]) continue;
@@ -298,6 +345,7 @@ static void sample_report(void) {
     }
     if (active[0] > 0) vitals.ghz_e = weighted[0] / active[0] / 1e6;
     if (active[1] > 0) vitals.ghz_p = weighted[1] / active[1] / 1e6;
+    sum_up_gpu(gpu);
     CFRelease(delta);
 }
 
@@ -414,20 +462,18 @@ static bool registry_num(io_registry_entry_t e, CFStringRef key, int64_t *out) {
 static void sample_disk(void) {
     static double prev_r, prev_w, last;
     double dt = since(&last);
-    io_iterator_t it;
-    if (!IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOBlockStorageDriver"), &it)) {
-        double r = 0, w = 0;
-        for (io_service_t e; (e = IOIteratorNext(it)); IOObjectRelease(e)) {
-            CFDictionaryRef st = IORegistryEntryCreateCFProperty(e, CFSTR("Statistics"), NULL, 0);
-            int64_t v;
-            if (dict_num(st, CFSTR("Bytes (Read)"), &v)) r += v;
-            if (dict_num(st, CFSTR("Bytes (Write)"), &v)) w += v;
-            if (st) CFRelease(st);
-        }
-        IOObjectRelease(it);
-        vitals.disk_r = rate(r, &prev_r, dt);
-        vitals.disk_w = rate(w, &prev_w, dt);
+    // Only the drive inside. The page about ports shows the others, and a disk image would count twice.
+    io_service_t drivers[4];
+    double r = 0, w = 0;
+    for (int i = storage_drivers(drivers, 4) - 1; i >= 0; i--) {
+        CFDictionaryRef st = IORegistryEntryCreateCFProperty(drivers[i], CFSTR("Statistics"), NULL, 0);
+        int64_t v;
+        if (dict_num(st, CFSTR("Bytes (Read)"), &v)) r += v;
+        if (dict_num(st, CFSTR("Bytes (Write)"), &v)) w += v;
+        if (st) CFRelease(st);
     }
+    vitals.disk_r = rate(r, &prev_r, dt);
+    vitals.disk_w = rate(w, &prev_w, dt);
     struct statfs fs;
     if (!statfs("/System/Volumes/Data", &fs)) {
         vitals.fs_total = (double)fs.f_blocks * fs.f_bsize;
@@ -436,13 +482,15 @@ static void sample_disk(void) {
 }
 
 static void sample_gpu(void) {
-    vitals.gpu = NONE;
+    vitals.gpu = vitals.gpu_mem = NONE;
     io_iterator_t it;
     if (IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &it)) return;
     for (io_service_t e; (e = IOIteratorNext(it)); IOObjectRelease(e)) {
         CFDictionaryRef st = IORegistryEntryCreateCFProperty(e, CFSTR("PerformanceStatistics"), NULL, 0);
         int64_t v;
         if (dict_num(st, CFSTR("Device Utilization %"), &v)) vitals.gpu = v / 100.0;
+        if (dict_num(st, CFSTR("In use system memory"), &v)) vitals.gpu_mem = v;
+        if (!vitals.gpu_cores && registry_num(e, CFSTR("gpu-core-count"), &v)) vitals.gpu_cores = (int)v;
         if (st) CFRelease(st);
     }
     IOObjectRelease(it);
@@ -590,7 +638,81 @@ static void read_own_procs(ProcTable *own, const ProcTable *all, bool renamed) {
     looked = ticks;
 }
 
-static void sample_procs(void) {
+// A connection of a process to the GPU driver. Large programs have several.
+typedef struct { uint64_t id; int pid; double seconds, share; } GpuClient;  // of GPU time so far; percent since the last time, or NONE
+enum { MAX_GPU_CLIENTS = 1024 };
+static GpuClient gpu_clients[MAX_GPU_CLIENTS];
+static int ngpu_clients;
+
+// The driver keeps one entry for each queue of the client, and none if it never gave the GPU any work.
+static double gpu_seconds(CFTypeRef usage) {
+    if (!usage || CFGetTypeID(usage) != CFArrayGetTypeID() || !CFArrayGetCount(usage)) return NONE;
+    double sum = 0;
+    int64_t ns;
+    for (CFIndex i = 0; i < CFArrayGetCount(usage); i++)
+        if (dict_num(CFArrayGetValueAtIndex(usage, i), CFSTR("accumulatedGPUTime"), &ns)) sum += ns / 1e9;
+    return sum;
+}
+
+// "pid 123, Safari"
+static int creator_pid(CFTypeRef creator) {
+    char text[128];
+    int pid;
+    if (!creator || CFGetTypeID(creator) != CFStringGetTypeID() || !CFStringGetCString(creator, text, sizeof text, kCFStringEncodingUTF8)) return -1;
+    return sscanf(text, "pid %d", &pid) == 1 ? pid : -1;
+}
+
+static const GpuClient *find_gpu_client(uint64_t id) {
+    for (int i = 0; i < ngpu_clients; i++) if (gpu_clients[i].id == id) return &gpu_clients[i];
+    return NULL;
+}
+
+// `dt`: seconds since the last time, or 0 if there was none.
+static void keep_gpu_clients(GpuClient *now, int n, double dt) {
+    for (int i = 0; i < n; i++) {
+        const GpuClient *before = find_gpu_client(now[i].id);
+        // One that was not there did all of its work since then. A queue that was closed takes its time with it.
+        now[i].share = dt > 0 && dt < GAP ? fmax(now[i].seconds - (before ? before->seconds : 0), 0) / dt * 100 : NONE;
+    }
+    memcpy(gpu_clients, now, (size_t)n * sizeof *now);
+    ngpu_clients = n;
+}
+
+static float gpu_of(int pid) {
+    double sum = NONE;
+    for (int i = 0; i < ngpu_clients; i++)
+        if (gpu_clients[i].pid == pid && gpu_clients[i].share >= 0) sum = fmax(sum, 0) + gpu_clients[i].share;
+    return (float)sum;
+}
+
+static void sample_gpu_clients(void) {
+    static GpuClient now[MAX_GPU_CLIENTS];
+    static double last;
+    int n = 0;
+    double dt = since(&last);
+    io_iterator_t gpus, clients;
+    if (IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &gpus)) return;
+    for (io_service_t gpu; (gpu = IOIteratorNext(gpus)); IOObjectRelease(gpu)) {
+        if (IORegistryEntryGetChildIterator(gpu, kIOServicePlane, &clients)) continue;
+        for (io_registry_entry_t e; (e = IOIteratorNext(clients)); IOObjectRelease(e)) {
+            GpuClient c = {0};
+            CFTypeRef usage = IORegistryEntryCreateCFProperty(e, CFSTR("AppUsage"), NULL, 0);
+            c.seconds = gpu_seconds(usage);
+            if (usage) CFRelease(usage);
+            if (c.seconds < 0 || n == MAX_GPU_CLIENTS || IORegistryEntryGetRegistryEntryID(e, &c.id)) continue;
+            const GpuClient *before = find_gpu_client(c.id);
+            CFTypeRef creator = before ? NULL : IORegistryEntryCreateCFProperty(e, CFSTR("IOUserClientCreator"), NULL, 0);
+            c.pid = before ? before->pid : creator_pid(creator);
+            if (creator) CFRelease(creator);
+            now[n++] = c;
+        }
+        IOObjectRelease(clients);
+    }
+    IOObjectRelease(gpus);
+    keep_gpu_clients(now, n, dt);
+}
+
+static void sample_procs(bool gpu) {
     enum { OTHERS_EVERY = 10 };
     static ProcTable all, own;
     static bool settled;
@@ -603,6 +725,8 @@ static void sample_procs(void) {
         if (proc_pid_rusage(all.list[i].pid, RUSAGE_INFO_V2, (rusage_info_t *)&r) && errno == ESRCH) continue;  // it has ended
         procs[nprocs++] = all.list[i];
     }
+    if (gpu) sample_gpu_clients();
+    for (int i = 0; i < nprocs; i++) procs[i].gpu = gpu ? gpu_of(procs[i].pid) : NONE;
     vitals_sort(sort_mem);
 }
 
@@ -625,7 +749,8 @@ void vitals_sample(int what) {
     if (what & S_THERMAL) sample_thermal();
     if (what & S_POWER && !smc_float(smc_code("PSTR"), &vitals.sys_w)) vitals.sys_w = NONE;
     if (what & S_PORTS) ports_sample();
-    if (what & S_PROCS) sample_procs();
+    if (what & S_STORAGE) storage_sample(vitals.fs_total, vitals.fs_free);
+    if (what & S_PROCS) sample_procs(what & S_PROCS_GPU);
 }
 
 // Level 0 is the fastest kind of core and the last level the slowest, but the slowest are numbered first.
@@ -647,6 +772,8 @@ static void name_cores(void) {
         len = sizeof vitals.slow_name;
         sysctlbyname(key, vitals.slow_name, &len, NULL, 0);
     }
+    // The M5 calls them "Super". That name only helps where there are performance cores as well.
+    if (levels == 2 && !strcmp(vitals.fast_name, "Super") && strcmp(vitals.slow_name, "Performance")) strcpy(vitals.fast_name, "Performance");
     vitals.slow_core = vitals.slow_name[0], vitals.fast_core = vitals.fast_name[0];
 
     char kind[MAX_CORES];

@@ -9,6 +9,7 @@
 
 #define MAX_CORES 64
 #define MAX_PROCS 4096
+#define MAX_CLOCKS 32
 #define NONE (-1.0)  // "no reading"
 
 enum { T_PCPU, T_ECPU, T_HOT, T_GPU, T_SOC, T_SSD, T_BATT, T_COUNT };
@@ -28,6 +29,7 @@ typedef struct {
     long rss_kb;
     double seconds;                // of processor time since it started
     float cpu;                     // percent of one core
+    float gpu;                     // percent of the whole GPU, or NONE if it does not use the GPU or was not asked for
     uint64_t start, image;         // tell a process from a later one with the same id, and from what it was before exec
     char name[80];
 } Proc;
@@ -41,6 +43,11 @@ typedef struct {
     time_t boot;
     double core[MAX_CORES], cpu, load[3];  // 0..1
     double ghz_e, ghz_p, gpu, gpu_w, sys_w;
+    double max_e, max_p;           // GHz, the highest clock speed of each kind of core, or NONE
+    int gpu_cores;                 // 0 if macOS does not say
+    double gpu_ghz, gpu_mem;       // GHz while it was working, or NONE; bytes, or NONE
+    int gpu_clocks;                // how many clock speeds it has, 0 if they are not known
+    double gpu_clock[MAX_CLOCKS], gpu_share[MAX_CLOCKS], gpu_off;  // GHz, and the share of time at each; the rest it was off
     double mem_total, mem_app, mem_wired, mem_comp, mem_cache, swap_used, swap_total;  // bytes
     int mem_pressure;              // 1 normal, 2 warning, 4 critical
     double net_in, net_out, disk_r, disk_w, fs_free, fs_total;  // bytes per second, bytes
@@ -67,7 +74,9 @@ enum {
     S_PROCS = 2048,                // the most expensive whenever it has to ask ps
     S_TEMP_BATT = 4096,            // only T_BATT
     S_PORTS = 8192,                // see ports.h
-    S_ALL = 16383
+    S_STORAGE = 16384,             // see storage.h. Needs S_DISK
+    S_PROCS_GPU = 32768,           // what each process does on the GPU. Needs S_PROCS
+    S_ALL = 65535
 };
 void vitals_sample(int what);
 void vitals_sort(bool by_memory);
@@ -76,6 +85,8 @@ int vitals_list_sensors(void);
 // Accessors for Swift, which imports C arrays as tuples.
 double vitals_core(int i);
 const char *vitals_core_name(int i);
+double vitals_gpu_clock(int i);
+double vitals_gpu_share(int i);
 const char *vitals_slow_name(void);
 const char *vitals_fast_name(void);
 const char *vitals_proc_name(int i);

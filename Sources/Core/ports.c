@@ -53,6 +53,14 @@ static int64_t number(io_registry_entry_t e, const char *key, int64_t missing) {
     return n;
 }
 
+// A device chooses its own name, and in a terminal control characters in it would be commands.
+static void make_printable(char *s) {
+    for (unsigned char *c = (unsigned char *)s; *c; c++) {
+        if (*c < 0x20 || *c == 0x7f) *c = ' ';
+        else if (c[0] == 0xc2 && c[1] >= 0x80 && c[1] < 0xa0) c[0] = c[1] = ' ';  // the second set, in UTF-8
+    }
+}
+
 static bool copy_text(CFTypeRef v, char *buf, size_t size) {
     buf[0] = 0;
     if (v && CFGetTypeID(v) == CFStringGetTypeID()) CFStringGetCString(v, buf, (CFIndex)size, kCFStringEncodingUTF8);
@@ -62,6 +70,7 @@ static bool copy_text(CFTypeRef v, char *buf, size_t size) {
         memcpy(buf, CFDataGetBytePtr(v), n);
         buf[n] = 0;
     }
+    make_printable(buf);
     return buf[0] != 0;
 }
 
@@ -477,7 +486,7 @@ static void add_usb(void) {
         if (!strncmp(name, "AirPod", 6)) add_airpods_case(e, d);
         if (!mobile) continue;
         Phone p = phone_get(id, d->location, now_s());
-        if (p.model[0]) strlcpy(d->name, p.model, sizeof d->name);
+        if (p.model[0]) strlcpy(d->name, p.model, sizeof d->name), make_printable(d->name);
         d->mobile = true, d->battery = p.battery, d->charging = p.charging, d->minutes = p.minutes, d->locked = p.locked;
     }
     IOObjectRelease(it);
@@ -591,6 +600,7 @@ void ports_sample(void) {
     }
     add_displays();
     nairpods = airpods_get(airpods, now_s());
+    for (int i = 0; i < nairpods; i++) make_printable(airpods[i].model);
     add_usb();
     sample_storage();
     sample_adapters();

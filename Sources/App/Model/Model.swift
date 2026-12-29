@@ -26,11 +26,13 @@ final class Feed: ObservableObject {
 @MainActor
 final class Pages: ObservableObject {
     enum Section: String, CaseIterable, Identifiable {
-        case overview = "Overview", battery = "Battery", ports = "Ports", processes = "Processes"
+        case overview = "Overview", compute = "Compute", storage = "Storage", battery = "Battery", ports = "Ports", processes = "Processes"
         var id: Self { self }
         var title: String {
             switch self {
             case .overview: tr("Overview")
+            case .compute: tr("Compute")
+            case .storage: tr("Storage")
             case .battery: tr("Battery")
             case .ports: tr("Ports")
             case .processes: tr("Processes")
@@ -39,6 +41,8 @@ final class Pages: ObservableObject {
         var icon: String {
             switch self {
             case .overview: "gauge.with.dots.needle.50percent"
+            case .compute: "cpu"
+            case .storage: "internaldrive"
             case .battery: "battery.75percent"
             case .ports: "cable.connector"
             case .processes: "list.bullet.rectangle"
@@ -115,13 +119,16 @@ final class Model: ObservableObject {
     private(set) var macName = ""      // "MacBook Air (13-inch, M4, 2025)"
     let menuTitle = MenuTitle(), alerts = HeatAlerts()
     private var titleChanged = Date.distantPast
-    private let sampler = Sampler()
+    private let sampler: Sampler
+    let apps: AppWatch
     private var icons: [Int32: NSImage?] = [:]
     private let shortage = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
     /// Replaces process names in screenshots, so they never show what is running on this Mac.
     static let demo = CommandLine.arguments.contains("--snapshot")
 
     init() {
+        sampler = Sampler()
+        apps = AppWatch(sampler: sampler)
         var brand = [CChar](repeating: 0, count: 64), size = 64
         sysctlbyname("machdep.cpu.brand_string", &brand, &size, nil, 0)
         chip = String(cString: brand)
@@ -150,11 +157,12 @@ final class Model: ObservableObject {
         latest = snapshot
         // Pages open with what was last known instead of nothing.
         if snapshot.ports == nil { (latest.ports, latest.airpods) = (before.ports, before.airpods) }
+        if snapshot.storage == nil { latest.storage = before.storage }
         if (sampled ?? 0) & S_PROCS == 0 { latest.processes = before.processes }
         if Self.demo {
             let names = ["Xcode", "Safari", "WindowServer", "Music", "kernel_task", "Mail", "Photos", "Finder", "Spotlight", "Terminal", "Notes", "Maps"]
             latest.processes = snapshot.processes.prefix(names.count).enumerated().map {
-                ProcessRow(id: Int32(400 + $0.offset * 37), name: names[$0.offset], cpu: $0.element.cpu, memory: $0.element.memory)
+                ProcessRow(id: Int32(400 + $0.offset * 37), name: names[$0.offset], cpu: $0.element.cpu, gpu: $0.element.gpu, memory: $0.element.memory)
             }
         }
         if Self.demo {      // nor what is plugged in
@@ -168,13 +176,21 @@ final class Model: ObservableObject {
         if !Self.demo {
             alerts.check(latest, busiest: sampler.busiest)
             menuTitle.set(hot: alerts.hot)
+            watchApps()
         }
         for viewer in viewers { feed(viewer).show(latest, latestHistory) }
         if viewers.contains(.main), let next = pages.next { pages.feed(next).show(latest, latestHistory) }
     }
 
+    /// Seldom while nobody looks, only to know later what has grown and what is unused.
+    private func watchApps() {
+        let seen = viewers.contains(.main) && pages.measured.contains(.processes)
+        apps.refresh(every: seen ? 10 : 300, memoryShort: latest.memPressure >= 2, hot: latest.thermal >= 1 || (latest.sensor(T_PCPU)?.level ?? .normal) != .normal)
+    }
+
     private func pagesChanged() {
         updateDemand()
+        if Self.demo { apps.pretend() } else { watchApps() }
         if latest.ready { for page in pages.measured { pages.feed(page).show(latest, latestHistory) } }
     }
 
@@ -206,7 +222,7 @@ final class Model: ObservableObject {
         for viewer in viewers {
             let shown: Int = switch viewer {
             case .main where Self.demo: S_ALL     // no gaps in the charts of the screenshots
-            case .main: S_ALL & ~(pages.measured.contains(.processes) ? 0 : S_PROCS) & ~(pages.measured.contains(.ports) ? 0 : S_PORTS)
+            case .main: S_ALL & ~(pages.measured.contains(.processes) ? 0 : S_PROCS | S_PROCS_GPU) & ~(pages.measured.contains(.ports) ? 0 : S_PORTS) & ~(pages.measured.contains(.storage) ? 0 : S_STORAGE)
             case .menu: S_CPU | S_MEM | S_GPU | S_TEMP_CPU | S_THERMAL | S_BATTERY | S_PROCS
             case .floating: S_CPU | S_MEM | S_GPU | S_TEMP_CPU | S_THERMAL | S_BATTERY | S_NET | S_POWER
             case .pill: S_CPU | S_MEM | S_TEMP_CPU | S_THERMAL

@@ -241,58 +241,6 @@ struct Meter: View {
     }
 }
 
-// MARK: - ring
-
-struct RingLayers: NSViewRepresentable {
-    @Environment(\.calm) private var still
-    let value: Double
-    let color: Color
-
-    final class Ring: LayerView {
-        let back = CAShapeLayer(), arc = CAShapeLayer()
-        var drawn = false
-        var shown: (Double, Color)?
-    }
-    func makeNSView(context: Context) -> Ring {
-        let view = Ring()
-        for l in [view.back, view.arc] {
-            l.fillColor = nil
-            l.lineWidth = 7
-            l.lineCap = .round
-            view.layer?.addSublayer(l)
-        }
-        view.arc.strokeEnd = 0
-        return view
-    }
-    func updateNSView(_ view: Ring, context: Context) {
-        if let shown = view.shown, shown == (value, color) { return }
-        view.shown = (value, color)
-        view.redraw = { [weak view] in if let view { shape(view) } }
-        shape(view)
-        view.update(still ? 0 : view.drawn ? 0.6 : 0.9) {
-            view.arc.strokeEnd = min(max(value, 0), 1)
-            view.arc.strokeColor = NSColor(color).cgColor
-            view.arc.opacity = value > 0.004 ? 1 : 0
-        }
-        view.drawn = true
-    }
-    private func shape(_ view: Ring) {
-        let side = min(view.bounds.width, view.bounds.height)
-        guard side > 0 else { return }
-        view.update(0) {
-            let path = CGMutablePath()
-            path.addArc(center: CGPoint(x: view.bounds.midX, y: view.bounds.midY), radius: side / 2 - 3.5, startAngle: -.pi / 2, endAngle: 1.5 * .pi, clockwise: false)
-            for l in [view.back, view.arc] {
-                l.frame = view.bounds
-                l.path = path
-                l.contentsScale = view.window?.backingScaleFactor ?? 2
-            }
-            view.back.strokeColor = NSColor(Color.track).cgColor
-            view.arc.strokeColor = NSColor(color).cgColor
-        }
-    }
-}
-
 // MARK: - digits
 
 /// A temperature: rolling digits with a smaller, quieter unit.

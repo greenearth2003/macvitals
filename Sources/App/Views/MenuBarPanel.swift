@@ -16,8 +16,8 @@ struct MenuBarPanel: View {
                 Spacer()
                 ThermalBadge(level: s.thermal)
             }
-            LiveChart(label: tr("CPU temperature"), traces: [Trace(id: "CPU", color: .orange2, values: feed.history.cpuTemp)], tick: s.tick, top: 120) { Format.temp0($0) }
-                .frame(height: 54)
+            LiveChart(label: tr("CPU temperature"), traces: [Trace(id: "CPU", color: .blue1, values: feed.history.cpuTemp)], tick: s.tick, top: 120) { Format.temp0($0) }
+                .frame(height: 70)
             VStack(spacing: 8) {
                 MeterRow(name: "CPU", value: s.cpu, text: Format.percent(s.cpu))
                 MeterRow(name: tr("Memory"), value: s.memFraction, text: Format.percent(s.memFraction))

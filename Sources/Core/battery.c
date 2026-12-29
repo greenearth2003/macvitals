@@ -16,6 +16,7 @@
 
 #include <IOKit/IOKitLib.h>
 #include <math.h>
+#include <pwd.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -33,8 +34,10 @@
 static const double EXPONENT[3] = {0.5, 0.75, 1.0};
 
 static const char *data_path(const char *file, char out[1024]) {
+    // Never a folder that others can write to: they could put a link there in advance.
     const char *home = getenv("HOME");
-    snprintf(out, 1024, "%s/Library/Application Support/macvitals", home ? home : "/tmp");
+    const struct passwd *user = home ? NULL : getpwuid(getuid());
+    snprintf(out, 1024, "%s/Library/Application Support/macvitals", home ? home : user ? user->pw_dir : "/var/empty");
     mkdir(out, 0700);
     strlcat(out, "/", 1024);
     strlcat(out, file, 1024);

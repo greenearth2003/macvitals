@@ -7,13 +7,15 @@ struct MacVitalsApp: App {
     var body: some Scene {
         // The model is passed on, not observed here: observing it would rebuild every scene on each sample.
         Window("MacVitals", id: "main") {
-            MainView().environmentObject(delegate.model).environmentObject(delegate.model.pages).environmentObject(delegate.model.alerts).environmentObject(delegate.guide).environmentObject(delegate.model.feed(.main)).environmentObject(delegate.floating).readsCalm().followsPreferences()
+            MainView().environmentObject(delegate.model).environmentObject(delegate.model.pages).environmentObject(delegate.model.apps).environmentObject(delegate.model.alerts).environmentObject(delegate.guide).environmentObject(delegate.model.feed(.main)).environmentObject(delegate.floating).readsCalm().followsPreferences()
                 .frame(minWidth: 960, minHeight: 620)
                 .onAppear { delegate.windowReady() }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1120, height: 850)
         .commands {
+            UpdateCommands(updater: delegate.updater)
+            PageCommands(pages: delegate.model.pages)
             FloatingCommands(floating: delegate.floating)
             GuideCommands(guide: delegate.guide)
         }
@@ -25,7 +27,7 @@ struct MacVitalsApp: App {
         }
         .menuBarExtraStyle(.window)
 
-        Settings { SettingsView().environmentObject(delegate.model).environmentObject(delegate.model.alerts).environmentObject(delegate.floating).followsPreferences() }
+        Settings { SettingsView().environmentObject(delegate.updater).environmentObject(delegate.model).environmentObject(delegate.model.alerts).environmentObject(delegate.floating).followsPreferences() }
     }
 }
 

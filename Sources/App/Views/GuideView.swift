@@ -18,6 +18,7 @@ struct GuideView: View {
         switch step {
         case .battery: pages.current == .battery
         case .ports: pages.current == .ports
+        case .apps: pages.current == .processes
         case .floating: floating.shown
         default: true
         }
@@ -28,6 +29,7 @@ struct GuideView: View {
         case .heat: .heat
         case .battery: done ? .forecast : .tab(.battery)
         case .ports: done ? .ports : .tab(.ports)
+        case .apps: done ? .apps : .tab(.processes)
         case .floating: .floating
         case .alerts: .settings
         }
@@ -57,12 +59,15 @@ struct GuideView: View {
     }
 
     private func prepare() {
-        if step == .heat { pages.open(.overview) }
+        guard step == .heat else { return }
+        UserDefaults.standard.set(OverviewView.Metric.heat.rawValue, forKey: OverviewView.Metric.key)
+        pages.open(.overview)
     }
     private func doIt() {
         switch step {
         case .battery: pages.open(.battery)
         case .ports: pages.open(.ports)
+        case .apps: pages.open(.processes)
         case .floating: floating.show()
         default: break
         }
@@ -74,7 +79,7 @@ struct GuideView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 if step == .welcome { Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 44, height: 44) }
-                if done, [.battery, .ports, .floating].contains(step) { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.good).transition(.scale.combined(with: .opacity)) }
+                if done, [.battery, .ports, .apps, .floating].contains(step) { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.good).transition(.scale.combined(with: .opacity)) }
                 Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.ink).fixedSize(horizontal: false, vertical: true)
             }
             Text(text).font(.system(size: 13)).foregroundStyle(Color.ink2).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
@@ -82,7 +87,7 @@ struct GuideView: View {
             HStack(spacing: 8) {
                 ViewThatFits(in: .horizontal) { dots; Color.clear.frame(width: 0, height: 6) }
                 Spacer(minLength: 0)
-                if step != .finish { Button(tr("Skip")) { guide.close() }.keyboardShortcut(.cancelAction).buttonStyle(.borderless).padding(.trailing, 4) }
+                if step != .finish { Button { guide.close() } label: { Text(tr("Skip")).hoverWords() }.keyboardShortcut(.cancelAction).buttonStyle(.plain).foregroundStyle(Color.ink2).padding(.trailing, 8) }
                 if step != .welcome { Button(tr("Back")) { guide.back() } }
                 Button(step == .welcome ? tr("Show me around") : step == .finish ? tr("Start using it") : done ? tr("Next") : tr("Do it for me")) { done ? guide.next() : doIt() }
                     .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).tint(.blue1)
@@ -114,6 +119,7 @@ struct GuideView: View {
         case .heat: tr("How hot is your Mac?")
         case .battery: done ? tr("How fast will the battery wear out?") : tr("Click Battery")
         case .ports: done ? tr("What goes through each port") : tr("Now click Ports")
+        case .apps: done ? tr("When your Mac is slow or hot") : tr("Now click Processes")
         case .floating: done ? tr("There it is") : tr("Try the floating window")
         case .alerts: tr("Get a warning when it is too hot")
         case .finish: tr("You are all set")
@@ -122,13 +128,14 @@ struct GuideView: View {
     private var text: String {
         switch step {
         case .welcome: tr("A one-minute tour of the important parts. Choose your language and temperature unit first.")
-        case .heat: tr("Each bar shows how close a part is to its own limit. The fuller the bar, the closer. Right now the hottest point is %@.", Format.temp0(feed.now.sensor(T_HOT)?.now ?? feed.now.sensor(T_SOC)?.now ?? 0))
+        case .heat: tr("Each bar shows how close a part is to its own limit. The fuller the bar, the closer. Right now the hottest point is %@. Later, click any card above to see its details.", Format.temp0(feed.now.sensor(T_HOT)?.now ?? feed.now.sensor(T_SOC)?.now ?? 0))
         case .battery where done && targets[.forecast] == nil: tr("A forecast appears here once your battery has aged enough to measure. A new battery needs a few months.")
         case .battery: done ? tr("Drag the slider below the chart: a cooler battery lasts longer. The estimate improves if you correct the date under “In use since”.") : tr("This page shows how much capacity is left and what used it up.")
         case .ports: done ? tr("Click a port to see what is plugged in, the power through it, and how fast it reads and writes. Hold ⌘ and click to see several.") : tr("This page is about everything you plug into your Mac.")
+        case .apps: done ? tr("These open apps take the most, and a light bulb marks where something would help. “Run light” moves an app to the efficiency cores while you use other apps, and gives it full speed when it needs it. “Reopen” and “Quit” give memory back. MacVitals always asks first. The question mark at the top right explains more.") : tr("This page shows what keeps your Mac busy, and what you can do about it.")
         case .floating: done ? tr("It stays above your other apps. Drag it anywhere, double-click it to shrink it, and click this button again to hide it.") : tr("This button opens a small window with the key numbers. Click it.")
         case .alerts: tr("MacVitals can notify you when the CPU passes %@ or the battery %@. You can change both limits in Settings, behind this button.", Format.temp0(HeatAlerts.cpuLimit.value), Format.temp0(HeatAlerts.batteryLimit.value))
-        case .finish: tr("Close this window whenever you like: MacVitals stays in the menu bar and uses even less of your Mac. To see this tour again, open the Help menu.")
+        case .finish: tr("Close this window whenever you like: MacVitals stays in the menu bar and uses even less of your Mac. New versions are under “Check for Updates…” in Settings. To see this tour again, open the Help menu.")
         }
     }
 

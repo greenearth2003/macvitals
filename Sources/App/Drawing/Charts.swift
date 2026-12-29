@@ -8,11 +8,13 @@ struct Trace: Identifiable {
 
 /// Live history with a hover crosshair. All traces share one axis.
 struct LiveChart: View {
+    @EnvironmentObject private var feed: Feed
     let label: String
     let traces: [Trace]
     let tick: Int
     var top: Double?               // fixed axis top; nil scales to the data
     var floor: Double = 1          // smallest automatic axis top
+    var times = true               // says below the chart how far back it goes
     let format: (Double) -> String
     @State private var hover: CGFloat?
 
@@ -24,6 +26,20 @@ struct LiveChart: View {
     }
 
     var body: some View {
+        VStack(spacing: 4) {
+            plot
+            if times {
+                HStack {
+                    Text(Format.ago(feed.history.span))
+                    Spacer()
+                    Text(tr("Now"))
+                }
+                .font(.system(size: 10)).monospacedDigit().foregroundStyle(Color.ink2).accessibilityHidden(true)
+            }
+        }
+    }
+
+    private var plot: some View {
         GeometryReader { geo in
             let size = geo.size
             ZStack(alignment: .topLeading) {
@@ -93,45 +109,5 @@ struct Legend: View {
         }
         .font(.system(size: 12))
         .lineLimit(1)
-    }
-}
-
-/// Ring gauge. The arc glides to its value and turns amber or red, with an icon, past the limits.
-struct RingTile: View {
-    let title: String
-    let icon: String
-    let value: Double?
-    let detail: String
-    var alert: SensorReading.Level = .normal
-
-    private var tint: Color { alert == .hot ? .critical : alert == .warm ? .warning : .blue1 }
-
-    var body: some View {
-        HStack(spacing: 14) {
-            ZStack {
-                RingLayers(value: value ?? 0, color: tint)
-                Image(systemName: icon).font(.system(size: 17, weight: .medium)).foregroundStyle(Color.ink2)
-            }
-            .frame(width: 58, height: 58)
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 4) {
-                    Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(Color.ink2)
-                    if alert != .normal {
-                        Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 10)).foregroundStyle(tint)
-                            .transition(.scale.combined(with: .opacity))
-                    }
-                }
-                Ticker(value.map(Format.percent) ?? "–", size: 26)
-                Text(detail).font(.system(size: 11)).foregroundStyle(Color.ink2).lineLimit(1).minimumScaleFactor(0.85)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.card, in: .rect(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.hairline))
-        .shadow(color: .black.opacity(0.04), radius: 5, y: 2)
-        .animation(.easeOut(duration: 0.25), value: alert)
-        .accessibilityElement(children: .combine)
     }
 }

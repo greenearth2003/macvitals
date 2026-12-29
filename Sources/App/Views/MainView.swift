@@ -36,53 +36,59 @@ struct MainView: View {
     private var header: some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(model.chip).font(.system(size: 15, weight: .semibold))
+                Text(model.chip).font(.system(size: 15, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 Uptime().environmentObject(pages.feed(pages.current))
             }
             .padding(.leading, 64)   // beside the window buttons
-            .frame(width: 200, alignment: .leading)
-            Spacer()
-            SectionPicker()
-            Spacer()
-            HStack(spacing: 14) {
+            .frame(minWidth: 184, maxWidth: .infinity, alignment: .leading)     // both sides alike, so the tabs stay in the middle
+            ViewThatFits(in: .horizontal) {
+                SectionPicker(icons: true)
+                SectionPicker(icons: false)
+            }
+            .layoutPriority(1)
+            HStack(spacing: 2) {
                 if warn, alerts.blocked {
-                    Button { HeatAlerts.openSystemSettings() } label: { Image(systemName: "bell.slash").font(.system(size: 14)).foregroundStyle(Color.critical) }
+                    Button { HeatAlerts.openSystemSettings() } label: { Image(systemName: "bell.slash").foregroundStyle(Color.critical).modifier(HeaderIcon()) }
                         .help(tr("macOS blocks heat alerts from MacVitals. Click, then allow notifications."))
                         .accessibilityLabel(tr("Heat alerts are blocked. Open System Settings"))
                 }
-                Button { floating.toggle() } label: { Image(systemName: floating.shown ? "pip.fill" : "pip").font(.system(size: 14)) }
+                Button { floating.toggle() } label: { Image(systemName: floating.shown ? "pip.fill" : "pip").modifier(HeaderIcon()) }
                     .help(floating.shown ? tr("Hide the floating window (⇧⌘F)") : tr("Keep the key numbers in a small window above other apps (⇧⌘F)"))
                     .accessibilityLabel(tr("Floating window")).guide(.floating)
                 Button {
                     Language.other.apply()
                     model.updateMenuTitle()
                 } label: {
-                    Text(verbatim: Language.other.badge).font(.system(size: 10, weight: .bold, design: .rounded))
-                        .frame(width: 23, height: 16)
-                        .overlay(RoundedRectangle(cornerRadius: 4.5, style: .continuous).strokeBorder(lineWidth: 1.3))
+                    Text(verbatim: Language.other.badge).font(.system(size: 11.5, weight: .bold, design: .rounded))
+                        .frame(width: 26, height: 18)
+                        .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(lineWidth: 1.5)).modifier(HeaderIcon())
                 }
                 .help(Language.other.invitation).accessibilityLabel(Language.other.invitation)
                 Button {
                     look = scheme == .dark ? .light : .dark
                     look.apply()
-                } label: { Image(systemName: scheme == .dark ? "sun.max" : "moon").font(.system(size: 14)) }
+                } label: { Image(systemName: scheme == .dark ? "sun.max" : "moon").modifier(HeaderIcon()) }
                     .help(scheme == .dark ? tr("Switch to light. Settings can follow macOS again.") : tr("Switch to dark. Settings can follow macOS again."))
                     .accessibilityLabel(scheme == .dark ? tr("Switch to light") : tr("Switch to dark"))
-                SettingsLink { Image(systemName: "gearshape").font(.system(size: 14)) }.help(tr("Settings")).accessibilityLabel(tr("Settings")).guide(.settings)
+                SettingsLink { Image(systemName: "gearshape").modifier(HeaderIcon()) }.help(tr("Settings")).accessibilityLabel(tr("Settings")).guide(.settings)
             }
-            .buttonStyle(.borderless)
-            .frame(width: 200, alignment: .trailing)
+            .font(.system(size: 16)).foregroundStyle(Color.ink2).buttonStyle(.plain).padding(.trailing, -8)     // the last icon ends where the cards do
+            .frame(minWidth: 184, maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, 20).padding(.top, 9).padding(.bottom, 11)
         .ignoresSafeArea(edges: .top)
     }
 }
 
+private struct HeaderIcon: ViewModifier {
+    func body(content: Content) -> some View { content.frame(width: 34, height: 28).hover(.rect(cornerRadius: 8, style: .continuous)) }
+}
+
 private struct Uptime: View {
     @EnvironmentObject private var feed: Feed
     var body: some View {
         if feed.now.ready {
-            Text(tr("Up %@", Format.duration(Int(Date().timeIntervalSince(feed.now.boot) / 60)))).font(.system(size: 11)).monospacedDigit().foregroundStyle(Color.ink2)
+            Text(tr("Up %@", Format.duration(Int(Date().timeIntervalSince(feed.now.boot) / 60)))).font(.system(size: 11)).monospacedDigit().foregroundStyle(Color.ink2).lineLimit(1).minimumScaleFactor(0.8)
         }
     }
 }
@@ -93,19 +99,24 @@ private struct Page: View {
 
     var body: some View {
         ScrollViewReader { scroll in
-            ScrollView { Content(section: section).id(section).padding(.horizontal, 20).padding(.bottom, 20).padding(.top, 4) }
-                .onChange(of: shown ? guide.step : nil) { _, step in
-                    // What the guide points at has to be in sight.
-                    switch (step, section) {
-                    case (.battery, .battery): DispatchQueue.main.async { scroll.scrollTo(GuideTarget.forecast, anchor: .center) }
-                    case (.heat, .overview), (.ports, .ports): DispatchQueue.main.async { scroll.scrollTo(section, anchor: .top) }
-                    default: break
-                    }
+            Group {
+                if section == .processes { content } else { ScrollView { content } }    // the list of processes scrolls by itself
+            }
+            .onChange(of: shown ? guide.step : nil) { _, step in
+                // What the guide points at has to be in sight.
+                switch (step, section) {
+                case (.battery, .battery): DispatchQueue.main.async { scroll.scrollTo(GuideTarget.forecast, anchor: .center) }
+                case (.heat, .overview): DispatchQueue.main.async { scroll.scrollTo(GuideTarget.heat, anchor: .bottom) }
+                case (.ports, .ports): DispatchQueue.main.async { scroll.scrollTo(section, anchor: .top) }
+                default: break
                 }
+            }
         }
         .opacity(shown ? 1 : 0)
         .disabled(!shown).allowsHitTesting(shown).accessibilityHidden(!shown)     // disabled: nor reached with the keyboard
     }
+
+    private var content: some View { Content(section: section).id(section).padding(.horizontal, 20).padding(.bottom, 20).padding(.top, 4) }
 
     /// Apart from the page, so that showing and hiding does not rebuild it.
     private struct Content: View {
@@ -113,6 +124,8 @@ private struct Page: View {
         var body: some View {
             switch section {
             case .overview: OverviewView()
+            case .compute: ComputeView()
+            case .storage: StorageView()
             case .battery: BatteryView()
             case .ports: PortsView()
             case .processes: ProcessesView()
@@ -121,9 +134,10 @@ private struct Page: View {
     }
 }
 
-/// Tabs with a pill that slides to the selected section. Command-1 to 4 switch too.
+/// Tabs with a pill that slides to the selected section. In a narrow window they do without their icons.
 private struct SectionPicker: View {
     @EnvironmentObject private var pages: Pages
+    let icons: Bool
 
     private struct Chosen: PreferenceKey {
         static let defaultValue: Anchor<CGRect>? = nil
@@ -132,21 +146,23 @@ private struct SectionPicker: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            ForEach(Array(Pages.Section.allCases.enumerated()), id: \.element) { i, section in
+            ForEach(Pages.Section.allCases) { section in
                 let chosen = section == pages.current
                 Button {
                     pages.open(section)
                 } label: {
-                    Label(section.title, systemImage: section.icon)
+                    HStack(spacing: 7) {
+                        if icons { Image(systemName: section.icon) }
+                        Text(section.title)
+                    }
                         .font(.system(size: 13, weight: chosen ? .semibold : .medium))
                         .foregroundStyle(chosen ? Color.ink : .ink2)
                         .lineLimit(1).fixedSize()
-                        .padding(.horizontal, 13).padding(.vertical, 7)
-                        .contentShape(.capsule)
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .hover(.capsule, on: !chosen)
                 }
                 .buttonStyle(.plain)
                 .onHover { inside in if inside { pages.prepare(section) } else if pages.next == section { pages.prepare(nil) } }
-                .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
                 .accessibilityAddTraits(chosen ? .isSelected : [])
                 .anchorPreference(key: Chosen.self, value: .bounds) { chosen ? $0 : nil }
                 .guide(.tab(section))
@@ -157,5 +173,23 @@ private struct SectionPicker: View {
             GeometryReader { geo in if let chosen { Pill(frame: geo[chosen]) } }
         }
         .background(Color.track, in: .capsule)
+    }
+}
+
+/// The pages in the View menu, with Command-1 to 6.
+struct PageCommands: Commands {
+    let pages: Pages
+    @Environment(\.openWindow) private var openWindow
+    @ObservedObject private var language = LanguageChange.shared
+    var body: some Commands {
+        CommandGroup(before: .toolbar) {
+            ForEach(Array(Pages.Section.allCases.enumerated()), id: \.element) { i, section in
+                Button(section.title) {
+                    openWindow(id: "main")
+                    pages.open(section)
+                }
+                .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
+            }
+        }
     }
 }

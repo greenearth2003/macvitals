@@ -6,7 +6,7 @@ final class Guide: ObservableObject {
     static let key = "guideSeen"
     static var seen: Bool { UserDefaults.standard.bool(forKey: key) }
 
-    enum Step: Int, CaseIterable { case welcome, heat, battery, ports, floating, alerts, finish }
+    enum Step: Int, CaseIterable { case welcome, heat, battery, ports, apps, floating, alerts, finish }
     /// nil while the tour is closed. Kept here and not in a view, because switching the language rebuilds the views.
     @Published private(set) var step: Step?
     /// Called when the tour ends or is skipped.
@@ -32,7 +32,7 @@ final class Guide: ObservableObject {
 }
 
 /// Parts of the window that the tour points at.
-enum GuideTarget: Hashable { case heat, tab(Pages.Section), forecast, ports, floating, settings }
+enum GuideTarget: Hashable { case heat, tab(Pages.Section), forecast, ports, apps, floating, settings }
 
 struct GuideTargets: PreferenceKey {
     static let defaultValue: [GuideTarget: Anchor<CGRect>] = [:]

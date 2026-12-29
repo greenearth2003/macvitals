@@ -2,6 +2,33 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [3.0.0] - 2026-12-30
+
+- New overview. One sentence says how the Mac is doing or names what needs attention, eight cards show the numbers, and a click on a card shows its details below.
+- New Compute page: load over time and per core, clock speeds, temperatures, and what the GPU is doing.
+- New Storage page: free space and what fills the drive, reading and writing speed, and how worn the SSD is.
+- The Processes page names the apps that weigh the most on the Mac, each with everything it runs, and says what would help. It does nothing without a click and a second question.
+  - Run light: the app stays open but moves to the efficiency cores while you use other apps. It gets the performance cores back whenever it needs them.
+  - Reopen or quit, the way ⌘Q does. Afterwards it says how much memory came back. If an app cannot be quit right now, because it plays sound for example, its tile says why and what to do.
+- The guide has a step for these apps, and says where to look for new versions. Open it again from the Help menu.
+- The fast cores of an M5 are called "performance" instead of "super".
+- The Processes page shows how much of the GPU each process uses, and can sort by it.
+- What can be clicked changes its background under the pointer, and the buttons at the top right are larger.
+- On the Processes page only the rows scroll. The filter, the sort order and the names of the columns stay in place.
+- "Check for Updates…" in Settings and in the MacVitals menu. If there is a newer version, MacVitals asks, then downloads, checks and installs it, and opens again. This is the only time it goes online.
+- One meaning for each color: blue is data, yellow and red are warnings. The colors of the CPU cores stay as they were.
+- Charts say how far back they go.
+- The pages are in the View menu, with ⌘1 to ⌘6. Battery, Ports and Processes have moved to ⌘4, ⌘5 and ⌘6.
+- The Battery page has a button to correct the date where the estimate is still missing.
+- Clearer Vietnamese names for the two kinds of CPU cores.
+- Fixed: the GPU load could disagree with its clock speeds while the load changed. Both now come from the same measurement.
+- Fixed: the disk speed counted external drives too. It is now that of the drive inside the Mac.
+- Security: `macvitals --ports` removes control characters from the names that devices give themselves. A malicious USB device could have sent commands to the terminal that way.
+- Security: the app and the terminal tool use the hardened runtime, which keeps other programs from loading their code into them.
+- The README said 0.3% of a core in the menu bar in one place; it is 0.4 to 0.5%.
+- Installs and updates with one command: `curl -fsSL https://raw.githubusercontent.com/greenearth2003/macvitals/main/install.sh | sh`.
+- GitHub builds the releases from the source in this repository, and `gh attestation verify` can check that.
+
 ## [2.2.1] - 2026-12-29
 
 - Fixed: "Hottest point" and "Highest since launch" stayed empty on a MacBook Air M5, which has no sensor of the name that the M4 uses. It now shows the chip's own figure for its hottest point. Macs with neither sensor show the hottest one that could be read, so these two are only empty if no temperature of the chip can be read at all.
