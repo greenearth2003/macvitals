@@ -48,31 +48,31 @@ struct MainView: View {
             .layoutPriority(1)
             HStack(spacing: 14) {
                 if warn, alerts.blocked {
-                    Button { HeatAlerts.openSystemSettings() } label: { Image(systemName: "bell.slash").font(.system(size: 14)).foregroundStyle(Color.critical) }
+                    Button { HeatAlerts.openSystemSettings() } label: { Image(systemName: "bell.slash").foregroundStyle(Color.critical) }
                         .help(tr("macOS blocks heat alerts from MacVitals. Click, then allow notifications."))
                         .accessibilityLabel(tr("Heat alerts are blocked. Open System Settings"))
                 }
-                Button { floating.toggle() } label: { Image(systemName: floating.shown ? "pip.fill" : "pip").font(.system(size: 14)) }
+                Button { floating.toggle() } label: { Image(systemName: floating.shown ? "pip.fill" : "pip") }
                     .help(floating.shown ? tr("Hide the floating window (⇧⌘F)") : tr("Keep the key numbers in a small window above other apps (⇧⌘F)"))
                     .accessibilityLabel(tr("Floating window")).guide(.floating)
                 Button {
                     Language.other.apply()
                     model.updateMenuTitle()
                 } label: {
-                    Text(verbatim: Language.other.badge).font(.system(size: 10, weight: .bold, design: .rounded))
-                        .frame(width: 23, height: 16)
-                        .overlay(RoundedRectangle(cornerRadius: 4.5, style: .continuous).strokeBorder(lineWidth: 1.3))
+                    Text(verbatim: Language.other.badge).font(.system(size: 11.5, weight: .bold, design: .rounded))
+                        .frame(width: 26, height: 18)
+                        .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(lineWidth: 1.5))
                 }
                 .help(Language.other.invitation).accessibilityLabel(Language.other.invitation)
                 Button {
                     look = scheme == .dark ? .light : .dark
                     look.apply()
-                } label: { Image(systemName: scheme == .dark ? "sun.max" : "moon").font(.system(size: 14)) }
+                } label: { Image(systemName: scheme == .dark ? "sun.max" : "moon") }
                     .help(scheme == .dark ? tr("Switch to light. Settings can follow macOS again.") : tr("Switch to dark. Settings can follow macOS again."))
                     .accessibilityLabel(scheme == .dark ? tr("Switch to light") : tr("Switch to dark"))
-                SettingsLink { Image(systemName: "gearshape").font(.system(size: 14)) }.help(tr("Settings")).accessibilityLabel(tr("Settings")).guide(.settings)
+                SettingsLink { Image(systemName: "gearshape") }.help(tr("Settings")).accessibilityLabel(tr("Settings")).guide(.settings)
             }
-            .buttonStyle(.borderless)
+            .font(.system(size: 16)).buttonStyle(.borderless)
             .frame(minWidth: 184, maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, 20).padding(.top, 9).padding(.bottom, 11)
