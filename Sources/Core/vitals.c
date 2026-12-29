@@ -3,7 +3,7 @@
 //   temperatures, total power   AppleSMC (read-only)
 //   GPU power, CPU frequency    IOReport (private library, weakly linked)
 //   CPU / memory / network      Mach and sysctl
-//   GPU load, disk, battery     IORegistry
+//   GPU load, disk, battery     IORegistry, also for the GPU time of each process
 //   processes                   libproc for those of this user, /bin/ps (setuid root) for the others
 
 #include "vitals.h"
@@ -638,7 +638,81 @@ static void read_own_procs(ProcTable *own, const ProcTable *all, bool renamed) {
     looked = ticks;
 }
 
-static void sample_procs(void) {
+// A connection of a process to the GPU driver. Large programs have several.
+typedef struct { uint64_t id; int pid; double seconds, share; } GpuClient;  // of GPU time so far; percent since the last time, or NONE
+enum { MAX_GPU_CLIENTS = 1024 };
+static GpuClient gpu_clients[MAX_GPU_CLIENTS];
+static int ngpu_clients;
+
+// The driver keeps one entry for each queue of the client, and none if it never gave the GPU any work.
+static double gpu_seconds(CFTypeRef usage) {
+    if (!usage || CFGetTypeID(usage) != CFArrayGetTypeID() || !CFArrayGetCount(usage)) return NONE;
+    double sum = 0;
+    int64_t ns;
+    for (CFIndex i = 0; i < CFArrayGetCount(usage); i++)
+        if (dict_num(CFArrayGetValueAtIndex(usage, i), CFSTR("accumulatedGPUTime"), &ns)) sum += ns / 1e9;
+    return sum;
+}
+
+// "pid 123, Safari"
+static int creator_pid(CFTypeRef creator) {
+    char text[128];
+    int pid;
+    if (!creator || CFGetTypeID(creator) != CFStringGetTypeID() || !CFStringGetCString(creator, text, sizeof text, kCFStringEncodingUTF8)) return -1;
+    return sscanf(text, "pid %d", &pid) == 1 ? pid : -1;
+}
+
+static const GpuClient *find_gpu_client(uint64_t id) {
+    for (int i = 0; i < ngpu_clients; i++) if (gpu_clients[i].id == id) return &gpu_clients[i];
+    return NULL;
+}
+
+// `dt`: seconds since the last time, or 0 if there was none.
+static void keep_gpu_clients(GpuClient *now, int n, double dt) {
+    for (int i = 0; i < n; i++) {
+        const GpuClient *before = find_gpu_client(now[i].id);
+        // One that was not there did all of its work since then. A queue that was closed takes its time with it.
+        now[i].share = dt > 0 && dt < GAP ? fmax(now[i].seconds - (before ? before->seconds : 0), 0) / dt * 100 : NONE;
+    }
+    memcpy(gpu_clients, now, (size_t)n * sizeof *now);
+    ngpu_clients = n;
+}
+
+static float gpu_of(int pid) {
+    double sum = NONE;
+    for (int i = 0; i < ngpu_clients; i++)
+        if (gpu_clients[i].pid == pid && gpu_clients[i].share >= 0) sum = fmax(sum, 0) + gpu_clients[i].share;
+    return (float)sum;
+}
+
+static void sample_gpu_clients(void) {
+    static GpuClient now[MAX_GPU_CLIENTS];
+    static double last;
+    int n = 0;
+    double dt = since(&last);
+    io_iterator_t gpus, clients;
+    if (IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &gpus)) return;
+    for (io_service_t gpu; (gpu = IOIteratorNext(gpus)); IOObjectRelease(gpu)) {
+        if (IORegistryEntryGetChildIterator(gpu, kIOServicePlane, &clients)) continue;
+        for (io_registry_entry_t e; (e = IOIteratorNext(clients)); IOObjectRelease(e)) {
+            GpuClient c = {0};
+            CFTypeRef usage = IORegistryEntryCreateCFProperty(e, CFSTR("AppUsage"), NULL, 0);
+            c.seconds = gpu_seconds(usage);
+            if (usage) CFRelease(usage);
+            if (c.seconds < 0 || n == MAX_GPU_CLIENTS || IORegistryEntryGetRegistryEntryID(e, &c.id)) continue;
+            const GpuClient *before = find_gpu_client(c.id);
+            CFTypeRef creator = before ? NULL : IORegistryEntryCreateCFProperty(e, CFSTR("IOUserClientCreator"), NULL, 0);
+            c.pid = before ? before->pid : creator_pid(creator);
+            if (creator) CFRelease(creator);
+            now[n++] = c;
+        }
+        IOObjectRelease(clients);
+    }
+    IOObjectRelease(gpus);
+    keep_gpu_clients(now, n, dt);
+}
+
+static void sample_procs(bool gpu) {
     enum { OTHERS_EVERY = 10 };
     static ProcTable all, own;
     static bool settled;
@@ -651,6 +725,8 @@ static void sample_procs(void) {
         if (proc_pid_rusage(all.list[i].pid, RUSAGE_INFO_V2, (rusage_info_t *)&r) && errno == ESRCH) continue;  // it has ended
         procs[nprocs++] = all.list[i];
     }
+    if (gpu) sample_gpu_clients();
+    for (int i = 0; i < nprocs; i++) procs[i].gpu = gpu ? gpu_of(procs[i].pid) : NONE;
     vitals_sort(sort_mem);
 }
 
@@ -674,7 +750,7 @@ void vitals_sample(int what) {
     if (what & S_POWER && !smc_float(smc_code("PSTR"), &vitals.sys_w)) vitals.sys_w = NONE;
     if (what & S_PORTS) ports_sample();
     if (what & S_STORAGE) storage_sample(vitals.fs_total, vitals.fs_free);
-    if (what & S_PROCS) sample_procs();
+    if (what & S_PROCS) sample_procs(what & S_PROCS_GPU);
 }
 
 // Level 0 is the fastest kind of core and the last level the slowest, but the slowest are numbered first.

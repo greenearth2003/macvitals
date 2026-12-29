@@ -56,7 +56,7 @@ final class Sampler: @unchecked Sendable {
             // What was measured a moment ago can wait for the next round, so moving the pointer over the tabs costs nothing.
             let now = ProcessInfo.processInfo.systemUptime
             let missing = (0..<16).filter { now - measured[$0] > new.seconds }.reduce(0) { $0 | 1 << $1 } & new.what & ~demand.what
-            let added = missing & ~S_PROCS
+            let added = missing & ~(S_PROCS | S_PROCS_GPU)
             demand = new
             guard timer != nil else { return }
             // Rates and loads need two readings: take the first now and the second shortly after.
@@ -137,7 +137,7 @@ final class Sampler: @unchecked Sendable {
         if demand.what & S_PROCS != 0 { s.processes = withUnsafeBytes(of: &procs) { raw in
             let list = raw.bindMemory(to: Proc.self)
             return (0..<Int(nprocs)).map {
-                ProcessRow(id: list[$0].pid, name: String(cString: vitals_proc_name(Int32($0))), cpu: Double(list[$0].cpu), memory: Double(list[$0].rss_kb) * 1024)
+                ProcessRow(id: list[$0].pid, name: String(cString: vitals_proc_name(Int32($0))), cpu: Double(list[$0].cpu), gpu: some(Double(list[$0].gpu)), memory: Double(list[$0].rss_kb) * 1024)
             }
         } }
         return s

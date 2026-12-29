@@ -159,7 +159,7 @@ final class Model: ObservableObject {
         if Self.demo {
             let names = ["Xcode", "Safari", "WindowServer", "Music", "kernel_task", "Mail", "Photos", "Finder", "Spotlight", "Terminal", "Notes", "Maps"]
             latest.processes = snapshot.processes.prefix(names.count).enumerated().map {
-                ProcessRow(id: Int32(400 + $0.offset * 37), name: names[$0.offset], cpu: $0.element.cpu, memory: $0.element.memory)
+                ProcessRow(id: Int32(400 + $0.offset * 37), name: names[$0.offset], cpu: $0.element.cpu, gpu: $0.element.gpu, memory: $0.element.memory)
             }
         }
         if Self.demo {      // nor what is plugged in
@@ -211,7 +211,7 @@ final class Model: ObservableObject {
         for viewer in viewers {
             let shown: Int = switch viewer {
             case .main where Self.demo: S_ALL     // no gaps in the charts of the screenshots
-            case .main: S_ALL & ~(pages.measured.contains(.processes) ? 0 : S_PROCS) & ~(pages.measured.contains(.ports) ? 0 : S_PORTS) & ~(pages.measured.contains(.storage) ? 0 : S_STORAGE)
+            case .main: S_ALL & ~(pages.measured.contains(.processes) ? 0 : S_PROCS | S_PROCS_GPU) & ~(pages.measured.contains(.ports) ? 0 : S_PORTS) & ~(pages.measured.contains(.storage) ? 0 : S_STORAGE)
             case .menu: S_CPU | S_MEM | S_GPU | S_TEMP_CPU | S_THERMAL | S_BATTERY | S_PROCS
             case .floating: S_CPU | S_MEM | S_GPU | S_TEMP_CPU | S_THERMAL | S_BATTERY | S_NET | S_POWER
             case .pill: S_CPU | S_MEM | S_TEMP_CPU | S_THERMAL

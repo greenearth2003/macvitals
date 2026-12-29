@@ -187,7 +187,7 @@
 
 /* Processes page */
 "Busiest processes" = "Ứng dụng chạy nặng nhất";
-"100% is one core" = "100% là dùng trọn một nhân CPU";
+"CPU: 100% is one core · GPU: 100% is the whole GPU" = "CPU: 100% là trọn một nhân · GPU: 100% là toàn bộ GPU";
 "A process using two cores fully shows 200%" = "Dùng trọn hai nhân thì hiện 200%";
 "Filter by name" = "Tìm theo tên";
 "Clear filter" = "Xóa nội dung tìm";

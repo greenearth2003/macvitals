@@ -99,7 +99,7 @@ static bool once_each(void) {
 }
 
 static void processes_are_followed(void) {
-    sample_procs();
+    sample_procs(false);
     check(nprocs > 20 && listed(1), "processes of the system are there");
     check(once_each(), "each process once");
     Proc *me = listed(getpid());
@@ -110,19 +110,60 @@ static void processes_are_followed(void) {
     char *args[] = {"/bin/sh", "-c", "sleep 0.7; exec /bin/sleep 20", NULL};
     check(!posix_spawn(&child, args[0], NULL, NULL, args, environ), "a program starts");
     usleep(300000);
-    sample_procs();
+    sample_procs(false);
     check(listed(child) && !strcmp(listed(child)->name, "sh"), "a new process shows up in the next round");
     for (double end = now_s() + 0.6; now_s() < end;) {}
-    sample_procs();
+    sample_procs(false);
     me = listed(getpid());
     check(me && me->cpu > 25 && me->cpu < 130, "a process that keeps a core busy says so");
-    sample_procs();
+    sample_procs(false);
     check(listed(child) && !strcmp(listed(child)->name, "sleep"), "a process that turns into another program gets its name");
     kill(child, SIGKILL);
     waitpid(child, NULL, 0);
-    sample_procs();
+    sample_procs(false);
     check(!listed(child), "one that has ended is gone");
     check(nprocs > 20 && listed(1) && once_each(), "those of the system stay between two rounds of ps");
+}
+
+static CFArrayRef queues(int n, const int64_t *ns) {
+    CFMutableArrayRef list = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+    for (int i = 0; i < n; i++) {
+        CFNumberRef time = CFNumberCreate(NULL, kCFNumberSInt64Type, &ns[i]);
+        CFTypeRef key = CFSTR("accumulatedGPUTime"), value = time;
+        CFDictionaryRef queue = CFDictionaryCreate(NULL, &key, &value, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+        CFArrayAppendValue(list, queue);
+        CFRelease(queue), CFRelease(time);
+    }
+    return list;
+}
+
+static bool is(float percent, double expected) { return fabs(percent - expected) < 0.01; }
+
+static void gpu_time_goes_to_its_process(void) {
+    check(gpu_seconds(queues(2, (int64_t[]){1500000000, 500000000})) == 2, "the time of all queues, in seconds");
+    check(gpu_seconds(queues(0, NULL)) < 0 && gpu_seconds(NULL) < 0 && gpu_seconds(CFSTR("?")) < 0, "none, if it never used the GPU");
+    check(creator_pid(CFSTR("pid 123, Google Chrome He")) == 123 && creator_pid(CFSTR("pid 7, pid 8, x")) == 7, "the process that a client belongs to");
+    check(creator_pid(CFSTR("Safari")) < 0 && creator_pid(NULL) < 0, "or none");
+
+    keep_gpu_clients((GpuClient[]){{.id = 1, .pid = 10, .seconds = 5}, {.id = 2, .pid = 20, .seconds = 9}}, 2, 0);
+    check(gpu_of(10) < 0, "one reading is not enough");
+    keep_gpu_clients((GpuClient[]){{.id = 2, .pid = 20, .seconds = 9}, {.id = 1, .pid = 10, .seconds = 5.5}, {.id = 3, .pid = 10, .seconds = 0.2}}, 3, 2);
+    check(is(gpu_of(10), 35), "what all clients of a process did since then, also a new one");
+    check(is(gpu_of(20), 0) && gpu_of(30) < 0, "an idle process is told from one without the GPU");
+    keep_gpu_clients((GpuClient[]){{.id = 1, .pid = 10, .seconds = 3}}, 1, 2);
+    check(is(gpu_of(10), 0) && gpu_of(20) < 0, "a closed queue does not count backwards, and a closed client is gone");
+    keep_gpu_clients((GpuClient[]){{.id = 1, .pid = 10, .seconds = 99}}, 1, GAP + 1);
+    check(gpu_of(10) < 0, "after a long pause, the first reading again says nothing");
+    ngpu_clients = 0;
+
+    sample_procs(true);
+    usleep(300000);
+    sample_procs(true);
+    double sum = 0;
+    for (int i = 0; i < nprocs; i++) sum += fmax(procs[i].gpu, 0);
+    check(sum >= 0 && sum < 300, "readings of this Mac are possible ones");
+    sample_procs(false);
+    check(listed(1)->gpu < 0, "nothing if nobody asked");
 }
 
 int main(void) {
@@ -131,6 +172,7 @@ int main(void) {
     interfaces_are_chosen();
     temperatures_fit_the_chip();
     processes_are_followed();
+    gpu_time_goes_to_its_process();
     printf("%d failed\n", failures);
     return failures != 0;
 }

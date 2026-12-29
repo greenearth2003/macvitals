@@ -25,7 +25,7 @@ static bool by_memory;
 static void push(History *h, double v) { h->v[h->n++ % HIST] = v < 0 ? 0 : v; }
 
 static void sample(void) {
-    vitals_sample(S_ALL & ~S_PORTS);
+    vitals_sample(S_ALL & ~S_PORTS & ~S_PROCS_GPU);
     push(&h_cpu, vitals.cpu);
     push(&h_temp, fmax(sensors[T_PCPU].now, sensors[T_ECPU].now));
     push(&h_in, vitals.net_in);

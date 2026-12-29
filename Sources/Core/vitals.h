@@ -29,6 +29,7 @@ typedef struct {
     long rss_kb;
     double seconds;                // of processor time since it started
     float cpu;                     // percent of one core
+    float gpu;                     // percent of the whole GPU, or NONE if it does not use the GPU or was not asked for
     uint64_t start, image;         // tell a process from a later one with the same id, and from what it was before exec
     char name[80];
 } Proc;
@@ -74,7 +75,8 @@ enum {
     S_TEMP_BATT = 4096,            // only T_BATT
     S_PORTS = 8192,                // see ports.h
     S_STORAGE = 16384,             // see storage.h. Needs S_DISK
-    S_ALL = 32767
+    S_PROCS_GPU = 32768,           // what each process does on the GPU. Needs S_PROCS
+    S_ALL = 65535
 };
 void vitals_sample(int what);
 void vitals_sort(bool by_memory);

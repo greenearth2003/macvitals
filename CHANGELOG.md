@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - New overview. One sentence says how the Mac is doing or names what needs attention, eight cards show the numbers, and a click on a card shows its details below.
 - New Compute page: load over time and per core, clock speeds, temperatures, and what the GPU is doing.
 - New Storage page: free space and what fills the drive, reading and writing speed, and how worn the SSD is.
+- The Processes page shows how much of the GPU each process uses, and can sort by it.
 - "Check for Updates…" in Settings and in the MacVitals menu. If there is a newer version, MacVitals asks, then downloads, checks and installs it, and opens again. This is the only time it goes online.
 - One meaning for each color: blue is data, yellow and red are warnings. The colors of the CPU cores stay as they were.
 - Charts say how far back they go.

@@ -24,7 +24,8 @@ struct SensorReading: Identifiable, Equatable {
 struct ProcessRow: Identifiable, Equatable {
     let id: Int32
     let name: String
-    let cpu: Double
+    let cpu: Double         // percent of one core
+    let gpu: Double?        // percent of the whole GPU
     let memory: Double
 }
 
