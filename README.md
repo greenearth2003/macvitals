@@ -166,7 +166,7 @@ The date the battery entered service matters a lot. MacVitals takes it from the 
   <img alt="Battery page: capacity left, projection with a range, and what heat does to it" src="docs/images/battery-light.png">
 </picture>
 
-This picture was taken with version 2 on a MacBook Air M4 whose battery was 1.6 years old.
+This picture shows the readings of a MacBook Air M4 whose battery was 1.6 years old.
 
 ## Good to know
 
