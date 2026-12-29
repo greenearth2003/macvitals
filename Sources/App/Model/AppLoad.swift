@@ -1,11 +1,11 @@
 import Foundation
 
-/// How much an open app weighs on the Mac, and whether quitting or reopening it would help.
+/// How much an open app weighs on the Mac, and what would help.
 /// Judged by what is measured alone, so it works for any app.
 struct AppLoad: Identifiable, Equatable {
-    /// Why it is left alone, however much it takes.
-    enum Block: Equatable { case terminal, busy, guardian }
-    enum Advice: Equatable { case quitUnused, quitWorking, reopenGrown }
+    /// What has to end before it can be quit or reopened, however much it takes. `awake` holds the reason that the app gives itself, or "".
+    enum Block: Equatable { case microphone, sound, screen, awake(String), terminal, guardian }
+    enum Advice: Equatable { case quitUnused, runLight, reopenGrown }
     struct Growth: Equatable { var bytes: Double, seconds: Double }
 
     let id: Int32
@@ -33,11 +33,11 @@ struct Strain: Equatable {
 }
 
 extension AppLoad {
-    func judged(under strain: Strain) -> Advice? {
-        guard block == nil, tools == nil else { return nil }
-        if idle >= strain.unused, memory >= strain.heavy { return .quitUnused }
-        if idle >= 900, let cpu, cpu >= strain.working { return .quitWorking }
-        if let growth, growth.seconds >= 3600, growth.bytes >= strain.heavy, growth.bytes >= (memory - growth.bytes) / 2 { return .reopenGrown }
+    func judged(under strain: Strain, light: Bool = false) -> Advice? {
+        let closable = block == nil && tools == nil
+        if closable, idle >= strain.unused, memory >= strain.heavy { return .quitUnused }
+        if !light, block == nil || block == .terminal, idle >= 900, let cpu, cpu >= strain.working { return .runLight }
+        if closable, let growth, growth.seconds >= 3600, growth.bytes >= strain.heavy, growth.bytes >= (memory - growth.bytes) / 2 { return .reopenGrown }
         return nil
     }
 

@@ -15,17 +15,19 @@ struct AppLoadTest {
         check("not after half an hour", app(idle: hour / 2).judged(under: calm) == nil)
         check("unless memory is short", app(idle: hour / 2).judged(under: short) == .quitUnused)
         check("a small one that nobody uses may stay", app(memory: 0.2, idle: 9 * hour).judged(under: calm) == nil)
-        check("one that works in the background is named", app(memory: 0.2, cpu: 80, idle: hour / 2).judged(under: calm) == .quitWorking)
-        check("a hot Mac is less patient", app(memory: 0.2, cpu: 30, idle: hour / 2).judged(under: hot) == .quitWorking && app(memory: 0.2, cpu: 30, idle: hour / 2).judged(under: calm) == nil)
+        check("one that works in the background is named", app(memory: 0.2, cpu: 80, idle: hour / 2).judged(under: calm) == .runLight)
+        check("a hot Mac is less patient", app(memory: 0.2, cpu: 30, idle: hour / 2).judged(under: hot) == .runLight && app(memory: 0.2, cpu: 30, idle: hour / 2).judged(under: calm) == nil)
         check("unknown load is no reason", app(memory: 0.2, cpu: nil, idle: hour / 2).judged(under: hot) == nil)
         check("one that has grown is better reopened, even if it is in use", app(memory: 3, growth: .init(bytes: 1.4 * gb, seconds: 3 * hour)).judged(under: calm) == .reopenGrown)
         check("growth within an hour is only use", app(memory: 3, growth: .init(bytes: 1.4 * gb, seconds: hour / 2)).judged(under: calm) == nil)
         check("a little growth of a big one is nothing", app(memory: 6, growth: .init(bytes: 0.6 * gb, seconds: 9 * hour)).judged(under: calm) == nil)
         check("nor is shrinking", app(memory: 1, growth: .init(bytes: -2 * gb, seconds: 9 * hour)).judged(under: calm) == nil)
-        for block in [AppLoad.Block.terminal, .busy, .guardian] {
+        check("one that runs light already needs no advice about it", app(memory: 0.2, cpu: 80, idle: hour).judged(under: hot, light: true) == nil && app(cpu: 80, idle: 2 * hour).judged(under: calm, light: true) == .quitUnused)
+        check("work in a terminal can run light, but not be quit", app(memory: 9, cpu: 80, idle: 9 * hour, tools: "node", block: .terminal).judged(under: calm) == .runLight)
+        for block in [AppLoad.Block.sound, .microphone, .screen, .awake("Downloading"), .guardian] {
             check("never one that is \(block)", app(memory: 9, cpu: 300, idle: 9 * hour, block: block).judged(under: short) == nil)
         }
-        check("nor one that runs other programs", app(memory: 9, idle: 9 * hour, tools: "node").judged(under: short) == nil && app(memory: 9, idle: 9 * hour, tools: "").judged(under: short) == nil)
+        check("nor one that runs other programs", app(memory: 9, idle: 9 * hour, tools: "node").judged(under: short) == nil && app(memory: 9, idle: 9 * hour, tools: "").judged(under: short) == nil && app(memory: 9, idle: 9 * hour, block: .terminal).judged(under: short) == nil)
         check("what is heavy depends on the Mac", Strain(totalMemory: 8 * gb).heavy < 320e6 && Strain(totalMemory: 64 * gb).heavy > 2e9)
 
         var advised = app(4, memory: 0.6); advised.advice = .quitUnused

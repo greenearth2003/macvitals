@@ -17,6 +17,15 @@ static void burn(double seconds) {
     clock_t end = clock() + (clock_t)(seconds * CLOCKS_PER_SEC);
     while (clock() < end) {}
 }
+// How much of its work a process does on the performance cores, over the next moment.
+static double fast_share(pid_t pid) {
+    struct rusage_info_v6 a = {0}, b = {0};
+    usleep(150000);
+    proc_pid_rusage(pid, RUSAGE_INFO_V6, (rusage_info_t *)&a);
+    usleep(400000);
+    proc_pid_rusage(pid, RUSAGE_INFO_V6, (rusage_info_t *)&b);
+    return b.ri_cycles > a.ri_cycles ? (double)(b.ri_pcycles - a.ri_pcycles) / (double)(b.ri_cycles - a.ri_cycles) : 0;
+}
 static AppUse look(int pid) {
     AppUse app = {.pid = pid};
     apps_sample(&app, 1);
@@ -98,12 +107,54 @@ int main(void) {
     close(master);
     waitpid(shell, NULL, 0);
 
+    // A child that never rests, and one that it starts while it is slowed.
+    pid_t worker = fork();
+    if (!worker) {
+        usleep(600000);
+        if (!fork()) burn(20);
+        burn(20);
+        _exit(0);
+    }
+    usleep(200000);
+    look(me);
+    apps_slow(me);
+    look(me);
+    usleep(700000);
+    look(me);       // from here on it is busy all the time
+    usleep(500000);
+    AppUse busy = look(me);
+    check("a busy process could use a whole core", busy.demand > 0.7 && busy.demand < 1.5);
+    pid_t late = 0;
+    proc_listchildpids(worker, &late, sizeof late);
+    check("a slowed process gets no performance cores", fast_share(worker) < 0.05);
+    check("nor does what it starts", late && fast_share(late) < 0.05);
+    apps_free(me);
+    check("both get them back", fast_share(worker) > 0.3 && fast_share(late) > 0.3);
+    apps_slow(me);
+    AppUse other = {.pid = 1};
+    apps_sample(&other, 1);
+    check("so does what outlives its app", fast_share(worker) > 0.3 && fast_share(late) > 0.3);
+    kill(late, SIGKILL);
+    kill(worker, SIGKILL);
+    waitpid(worker, NULL, 0);
+
     IOPMAssertionID awake;
     if (!IOPMAssertionCreateWithName(kIOPMAssertPreventUserIdleSystemSleep, kIOPMAssertionLevelOn, CFSTR("MacVitals test"), &awake)) {
-        check("an app that keeps the Mac awake is busy", look(me).busy);
+        AppUse up = look(me);
+        check("an app that keeps the Mac awake is noticed, with its reason", up.awake == AWAKE_OTHER && !strcmp(up.awake_for, "MacVitals test"));
         IOPMAssertionRelease(awake);
     }
-    check("afterwards it is not", !look(me).busy);
+    if (!IOPMAssertionCreateWithName(kIOPMAssertPreventUserIdleDisplaySleep, kIOPMAssertionLevelOn, CFSTR("Đang phát một video có tên rất dài, dài hơn chỗ dành cho nó"), &awake)) {
+        check("so is one that keeps the screen on", look(me).awake == AWAKE_SCREEN);
+        IOPMAssertionRelease(awake);
+    }
+    check("afterwards it is not", !look(me).awake);
+    // What the sound system notes for an app that plays or listens.
+    const void *keys[] = {CFSTR("ResourcesUsed"), kIOPMAssertionTypeKey}, *used[] = {CFSTR("audio-in"), CFSTR("BuiltInMicrophoneDevice")};
+    CFArrayRef list = CFArrayCreate(NULL, used, 2, &kCFTypeArrayCallBacks);
+    const void *values[] = {list, kIOPMAssertPreventUserIdleSystemSleep};
+    CFDictionaryRef listening = CFDictionaryCreate(NULL, keys, values, 2, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    check("a microphone is told from a speaker", reason(listening) == AWAKE_MICROPHONE);
 
     printf("%d checks, %d failed\n", checks, failures);
     return failures > 0;

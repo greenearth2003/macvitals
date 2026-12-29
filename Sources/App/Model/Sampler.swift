@@ -95,6 +95,19 @@ final class Sampler: @unchecked Sendable {
         }
     }
 
+    /// Keeps these apps on the efficiency cores and gives those all cores. Goes by the last `readApps`.
+    func setSpeeds(slow: [Int32], free: [Int32]) {
+        queue.async { slow.forEach(apps_slow); free.forEach(apps_free) }
+    }
+    /// Before MacVitals quits: waits until these apps, with everything they run by now, have all cores back.
+    func freeNow(_ pids: [Int32]) {
+        queue.sync {
+            var list = pids.map { pid in var app = AppUse(); app.pid = pid; return app }
+            apps_sample(&list, Int32(list.count))
+            pids.forEach(apps_free)
+        }
+    }
+
     func setSince(_ date: Date, done: @escaping (Battery?) -> Void) {
         let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
         queue.async {

@@ -58,7 +58,7 @@ $(APP)/Contents/_CodeSignature: $(B)/app.bin Resources/Info.plist Resources/AppI
 	codesign --force --sign - --options runtime --requirements '=designated => identifier "io.github.greenearth2003.macvitals"' $(APP)
 	@touch $@
 
-test: $(B)/vitals_test $(B)/battery_test $(B)/ports_test $(B)/phone_test $(B)/airpods_test $(B)/storage_test $(B)/apps_test $(B)/heat_alarm_test $(B)/mac_shape_test $(B)/condition_test $(B)/app_load_test $(B)/release_test $(B)/translation_test
+test: $(B)/vitals_test $(B)/battery_test $(B)/ports_test $(B)/phone_test $(B)/airpods_test $(B)/storage_test $(B)/apps_test $(B)/heat_alarm_test $(B)/mac_shape_test $(B)/condition_test $(B)/app_load_test $(B)/light_run_test $(B)/release_test $(B)/translation_test
 	$(B)/vitals_test
 	$(B)/battery_test
 	$(B)/ports_test
@@ -70,6 +70,7 @@ test: $(B)/vitals_test $(B)/battery_test $(B)/ports_test $(B)/phone_test $(B)/ai
 	$(B)/mac_shape_test
 	$(B)/condition_test
 	$(B)/app_load_test
+	$(B)/light_run_test
 	$(B)/release_test
 	$(B)/translation_test Sources/App $(WORDS)
 
@@ -90,6 +91,10 @@ $(B)/condition_test: Tests/condition_test.swift Sources/App/Model/Condition.swif
 	swiftc -parse-as-library -target arm64-apple-macos$(MACOS) $(VFS) $(filter %.swift,$^) -o $@
 
 $(B)/app_load_test: Tests/app_load_test.swift Sources/App/Model/AppLoad.swift $(OVERLAY)
+	@mkdir -p $(B)
+	swiftc -parse-as-library -target arm64-apple-macos$(MACOS) $(VFS) $(filter %.swift,$^) -o $@
+
+$(B)/light_run_test: Tests/light_run_test.swift Sources/App/Model/LightRun.swift $(OVERLAY)
 	@mkdir -p $(B)
 	swiftc -parse-as-library -target arm64-apple-macos$(MACOS) $(VFS) $(filter %.swift,$^) -o $@
 
