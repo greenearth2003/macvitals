@@ -119,13 +119,16 @@ final class Model: ObservableObject {
     private(set) var macName = ""      // "MacBook Air (13-inch, M4, 2025)"
     let menuTitle = MenuTitle(), alerts = HeatAlerts()
     private var titleChanged = Date.distantPast
-    private let sampler = Sampler()
+    private let sampler: Sampler
+    let apps: AppWatch
     private var icons: [Int32: NSImage?] = [:]
     private let shortage = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
     /// Replaces process names in screenshots, so they never show what is running on this Mac.
     static let demo = CommandLine.arguments.contains("--snapshot")
 
     init() {
+        sampler = Sampler()
+        apps = AppWatch(sampler: sampler)
         var brand = [CChar](repeating: 0, count: 64), size = 64
         sysctlbyname("machdep.cpu.brand_string", &brand, &size, nil, 0)
         chip = String(cString: brand)
@@ -173,13 +176,21 @@ final class Model: ObservableObject {
         if !Self.demo {
             alerts.check(latest, busiest: sampler.busiest)
             menuTitle.set(hot: alerts.hot)
+            watchApps()
         }
         for viewer in viewers { feed(viewer).show(latest, latestHistory) }
         if viewers.contains(.main), let next = pages.next { pages.feed(next).show(latest, latestHistory) }
     }
 
+    /// Seldom while nobody looks, only to know later what has grown and what is unused.
+    private func watchApps() {
+        let seen = viewers.contains(.main) && pages.measured.contains(.processes)
+        apps.refresh(every: seen ? 10 : 300, memoryShort: latest.memPressure >= 2, hot: latest.thermal >= 1 || (latest.sensor(T_PCPU)?.level ?? .normal) != .normal)
+    }
+
     private func pagesChanged() {
         updateDemand()
+        if Self.demo { apps.pretend() } else { watchApps() }
         if latest.ready { for page in pages.measured { pages.feed(page).show(latest, latestHistory) } }
     }
 

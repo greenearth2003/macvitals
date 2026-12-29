@@ -101,6 +101,7 @@ To update, click "Check for Updates…" in Settings, or repeat the install. The 
 - **Battery**: capacity left, what it was lost to, and where it is heading.
 - **Ports**: MagSafe, USB-C 1, USB-C 2 and so on, and HDMI if your Mac has it. The drawing at the top shows the sides of your Mac with each port in its place; there is one for the MacBook Air, the MacBook Pro and the MacBook Neo, and other Macs get a plain panel. Ports in use are chosen by themselves. Click a port to see only that one, hold ⌘ and click to see several. Each gets a card that names what is plugged in (drive, display, hub, phone, keyboard and so on) with its maker, link speed or resolution, and shows the power through the port and the data read and written. An iPhone or iPad that trusts this Mac shows its exact model, battery and time until full. AirPods show the battery of each bud and the case, over Bluetooth.
 - **Processes**: the busiest ones, by CPU, GPU or memory, with a filter.
+- **Apps that weigh the most**: at the top of the Processes page, three open apps with everything each of them runs. A light bulb marks one that is worth quitting or reopening: it has not been used for an hour and takes a lot, it works in the background, or it has grown a lot since it was opened. This goes by measurements, not by a list of names. MacVitals does nothing by itself: you click, it asks once more, and then it asks the app to quit as ⌘Q does. It never forces an app, leaves alone what plays, is in a call or has a terminal open, and deletes no files.
 - **Pages** are also in the View menu, with ⌘1 to ⌘6.
 - **Guide**: opens by itself the first time, and asks you to click things in the real window. Skip it with Esc; the Help menu brings it back.
 - **Floating window**: the key numbers above your other apps, on every Space and over full-screen apps. Double-click to switch between the full and the compact size, drag it anywhere, press ⇧⌘F in MacVitals to show or hide it.
@@ -212,6 +213,8 @@ MacVitals theo dõi nhiệt độ (°C hoặc °F), CPU, GPU, RAM, mạng, bộ 
 **Nhờ AI Agent cài:** dán câu lệnh ở mục [Let an AI agent do it](#let-an-ai-agent-do-it) vào AI Agent bạn đang dùng.
 
 Ứng dụng nằm trong `~/Applications`, công cụ dòng lệnh là `~/.local/bin/macvitals`. Nếu máy báo không tìm thấy lệnh `macvitals`, chạy lệnh `echo` ở mục [After installing](#after-installing) rồi mở cửa sổ Terminal mới.
+
+**Máy nặng hoặc nóng:** mở trang **Ứng dụng**. Ở đầu trang là ba ứng dụng đang nặng máy nhất, có biểu tượng bóng đèn nếu nên thoát hoặc mở lại. MacVitals luôn hỏi lại trước khi làm, không ép ứng dụng thoát và không xoá file nào.
 
 Ứng dụng báo khi CPU trên 90 °C hoặc pin trên 45 °C; có thể đổi hai ngưỡng này trong Cài đặt.
 

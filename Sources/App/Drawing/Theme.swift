@@ -69,6 +69,15 @@ extension Condition {
         }
     }
 }
+extension Condition {
+    /// Whether quitting an app may help.
+    var comesFromApps: Bool {
+        switch self {
+        case .memoryShort, .slowed, .slowedSlightly, .tooHot(.cpu), .gettingHot(.cpu), .tooHot(.gpu), .gettingHot(.gpu): true
+        default: false
+        }
+    }
+}
 extension Condition.Part {
     var name: String {
         switch self {
@@ -128,6 +137,10 @@ enum Format {
     static func temp1(_ t: Double?) -> String { temp(t, decimals: 1, space: " ") }
     static func watts(_ w: Double?) -> String { w.map { fmt("%.1f W", $0) } ?? "–" }
     static func duration(_ minutes: Int) -> String { minutes >= 60 ? tr("%d h %d min", minutes / 60, minutes % 60) : tr("%d min", minutes) }
+    /// "9 h", or "3 days": how long something has lasted, without more detail than anyone needs.
+    static func span(_ seconds: Double) -> String {
+        seconds < 3600 ? tr("%d min", Int(seconds / 60)) : seconds < 48 * 3600 ? tr("%d h", Int(seconds / 3600)) : tr("%d days", Int(seconds / 86400))
+    }
     /// To five minutes, for what is only an estimate.
     static func rough(_ minutes: Int) -> String { duration(max(5, (minutes + 2) / 5 * 5)) }
     /// "3 min ago", to half a minute.
@@ -186,7 +199,7 @@ private struct Hover<S: Shape>: ViewModifier {
     }
 }
 extension View {
-    /// For the label of a button that has no look of its own. The whole shape can be clicked.
+    /// For the label of a `.plain` button. The whole shape can be clicked. The label of a `.borderless` one never learns where the pointer is.
     func hover(_ shape: some Shape, on: Bool = true, strength: Double = 0.08) -> some View { modifier(Hover(shape: shape, on: on, strength: strength)) }
     /// The same around a few words or an icon, without taking more room than they do.
     func hoverWords() -> some View {

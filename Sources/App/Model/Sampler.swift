@@ -84,6 +84,17 @@ final class Sampler: @unchecked Sendable {
         }
     }
 
+    /// How much each of these apps takes with everything it runs, in the same order.
+    func readApps(_ pids: [Int32]) async -> [AppUse] {
+        await withCheckedContinuation { done in
+            queue.async {
+                var list = pids.map { pid in var app = AppUse(); app.pid = pid; return app }
+                apps_sample(&list, Int32(list.count))
+                done.resume(returning: list)
+            }
+        }
+    }
+
     func setSince(_ date: Date, done: @escaping (Battery?) -> Void) {
         let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
         queue.async {

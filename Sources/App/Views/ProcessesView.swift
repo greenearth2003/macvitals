@@ -21,6 +21,13 @@ struct ProcessesView: View {
     }
 
     var body: some View {
+        VStack(spacing: 14) {
+            HeavyApps()
+            processes
+        }
+    }
+
+    @ViewBuilder private var processes: some View {
         let rows = rows
         Card(title: tr("Busiest processes"), trailing: { Text(tr("CPU: 100% is one core · GPU: 100% is the whole GPU")).help(tr("A process using two cores fully shows 200%")) }) {
             HStack(spacing: 12) {

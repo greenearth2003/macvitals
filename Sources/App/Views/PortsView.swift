@@ -19,7 +19,7 @@ struct PortsView: View {
                     HStack {
                         Text(tr("Click a port to see it. Hold ⌘ and click to see several at once."))
                         Spacer(minLength: 8)
-                        if !picked.isEmpty { Button { picked = [] } label: { Text(tr("Show ports in use")).hoverWords() }.buttonStyle(.borderless).tint(.blue1) }
+                        if !picked.isEmpty { Button { picked = [] } label: { Text(tr("Show ports in use")).hoverWords() }.buttonStyle(.plain).foregroundStyle(Color.blue1) }
                     }
                     .font(.system(size: 11)).foregroundStyle(Color.ink2).lineLimit(1).frame(height: 14)
                 }

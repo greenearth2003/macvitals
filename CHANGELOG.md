@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - New overview. One sentence says how the Mac is doing or names what needs attention, eight cards show the numbers, and a click on a card shows its details below.
 - New Compute page: load over time and per core, clock speeds, temperatures, and what the GPU is doing.
 - New Storage page: free space and what fills the drive, reading and writing speed, and how worn the SSD is.
+- The Processes page names the apps that weigh the most on the Mac, each with everything it runs, and says when quitting or reopening one would help: because it is unused, works in the background, or has grown. It does either only after a click and a second question, the way ⌘Q does, and then says how much memory came back. Apps that play, are in a call or have a terminal open are left alone.
+- The fast cores of an M5 are called "performance" instead of "super".
 - The Processes page shows how much of the GPU each process uses, and can sort by it.
 - What can be clicked changes its background under the pointer, and the buttons at the top right are larger.
 - On the Processes page only the rows scroll. The filter, the sort order and the names of the columns stay in place.

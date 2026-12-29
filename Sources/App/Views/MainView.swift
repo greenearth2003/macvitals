@@ -72,7 +72,7 @@ struct MainView: View {
                     .accessibilityLabel(scheme == .dark ? tr("Switch to light") : tr("Switch to dark"))
                 SettingsLink { Image(systemName: "gearshape").modifier(HeaderIcon()) }.help(tr("Settings")).accessibilityLabel(tr("Settings")).guide(.settings)
             }
-            .font(.system(size: 16)).buttonStyle(.borderless).padding(.trailing, -8)     // the last icon ends where the cards do
+            .font(.system(size: 16)).foregroundStyle(Color.ink2).buttonStyle(.plain).padding(.trailing, -8)     // the last icon ends where the cards do
             .frame(minWidth: 184, maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, 20).padding(.top, 9).padding(.bottom, 11)

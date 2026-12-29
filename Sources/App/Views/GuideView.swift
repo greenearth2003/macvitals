@@ -84,7 +84,7 @@ struct GuideView: View {
             HStack(spacing: 8) {
                 ViewThatFits(in: .horizontal) { dots; Color.clear.frame(width: 0, height: 6) }
                 Spacer(minLength: 0)
-                if step != .finish { Button { guide.close() } label: { Text(tr("Skip")).hoverWords() }.keyboardShortcut(.cancelAction).buttonStyle(.borderless).padding(.trailing, 8) }
+                if step != .finish { Button { guide.close() } label: { Text(tr("Skip")).hoverWords() }.keyboardShortcut(.cancelAction).buttonStyle(.plain).foregroundStyle(Color.ink2).padding(.trailing, 8) }
                 if step != .welcome { Button(tr("Back")) { guide.back() } }
                 Button(step == .welcome ? tr("Show me around") : step == .finish ? tr("Start using it") : done ? tr("Next") : tr("Do it for me")) { done ? guide.next() : doIt() }
                     .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).tint(.blue1)

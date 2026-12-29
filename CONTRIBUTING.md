@@ -13,9 +13,9 @@ make dist       # package a release into build/dist
 
 | Folder | Contents |
 |---|---|
-| `Sources/Core` | C library: `vitals` reads the sensors and counters, `storage` the SSD, `ports` what is plugged in, `smc` talks to the sensor chip, `battery` holds the wear model |
+| `Sources/Core` | C library: `vitals` reads the sensors and counters, `storage` the SSD, `ports` what is plugged in, `apps` what each open app takes, `smc` talks to the sensor chip, `battery` holds the wear model |
 | `Sources/CLI` | the terminal tool |
-| `Sources/App/Model` | what the app knows: readings, sampling, the sentence of the overview, heat alerts, updates, the steps of the guide |
+| `Sources/App/Model` | what the app knows: readings, sampling, the sentence of the overview, heat alerts, which apps to quit or reopen, updates, the steps of the guide |
 | `Sources/App/Views` | one file per page or window |
 | `Sources/App/Drawing` | charts, meters, colors and number formats |
 | `Sources/App/Support` | appearance, language, temperature unit, and screenshots for the documentation |

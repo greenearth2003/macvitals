@@ -5,7 +5,7 @@ CFLAGS  ?= -O2 -Wall -Wextra
 CC      := clang
 B       := build
 APP     := $(B)/MacVitals.app
-CORE    := $(B)/vitals.o $(B)/smc.o $(B)/ports.o $(B)/phone.o $(B)/airpods.o $(B)/battery.o $(B)/storage.o
+CORE    := $(B)/vitals.o $(B)/smc.o $(B)/ports.o $(B)/phone.o $(B)/airpods.o $(B)/battery.o $(B)/storage.o $(B)/apps.o
 HEADERS := $(wildcard Sources/Core/*.h)
 SWIFT   := $(wildcard Sources/App/*.swift Sources/App/*/*.swift)
 WORDS   := Resources/vi.lproj/Localizable.strings
@@ -58,16 +58,18 @@ $(APP)/Contents/_CodeSignature: $(B)/app.bin Resources/Info.plist Resources/AppI
 	codesign --force --sign - --options runtime --requirements '=designated => identifier "io.github.greenearth2003.macvitals"' $(APP)
 	@touch $@
 
-test: $(B)/vitals_test $(B)/battery_test $(B)/ports_test $(B)/phone_test $(B)/airpods_test $(B)/storage_test $(B)/heat_alarm_test $(B)/mac_shape_test $(B)/condition_test $(B)/release_test $(B)/translation_test
+test: $(B)/vitals_test $(B)/battery_test $(B)/ports_test $(B)/phone_test $(B)/airpods_test $(B)/storage_test $(B)/apps_test $(B)/heat_alarm_test $(B)/mac_shape_test $(B)/condition_test $(B)/app_load_test $(B)/release_test $(B)/translation_test
 	$(B)/vitals_test
 	$(B)/battery_test
 	$(B)/ports_test
 	$(B)/phone_test
 	$(B)/airpods_test
 	$(B)/storage_test
+	$(B)/apps_test
 	$(B)/heat_alarm_test
 	$(B)/mac_shape_test
 	$(B)/condition_test
+	$(B)/app_load_test
 	$(B)/release_test
 	$(B)/translation_test Sources/App $(WORDS)
 
@@ -84,6 +86,10 @@ $(B)/mac_shape_test: Tests/mac_shape_test.swift Sources/App/Model/MacShape.swift
 	swiftc -parse-as-library -target arm64-apple-macos$(MACOS) $(VFS) $(filter %.swift,$^) -o $@
 
 $(B)/condition_test: Tests/condition_test.swift Sources/App/Model/Condition.swift $(OVERLAY)
+	@mkdir -p $(B)
+	swiftc -parse-as-library -target arm64-apple-macos$(MACOS) $(VFS) $(filter %.swift,$^) -o $@
+
+$(B)/app_load_test: Tests/app_load_test.swift Sources/App/Model/AppLoad.swift $(OVERLAY)
 	@mkdir -p $(B)
 	swiftc -parse-as-library -target arm64-apple-macos$(MACOS) $(VFS) $(filter %.swift,$^) -o $@
 

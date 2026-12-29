@@ -772,6 +772,8 @@ static void name_cores(void) {
         len = sizeof vitals.slow_name;
         sysctlbyname(key, vitals.slow_name, &len, NULL, 0);
     }
+    // The M5 calls them "Super". That name only helps where there are performance cores as well.
+    if (levels == 2 && !strcmp(vitals.fast_name, "Super") && strcmp(vitals.slow_name, "Performance")) strcpy(vitals.fast_name, "Performance");
     vitals.slow_core = vitals.slow_name[0], vitals.fast_core = vitals.fast_name[0];
 
     char kind[MAX_CORES];

@@ -217,9 +217,9 @@ struct Snapshot {
     /// What macOS calls the slower and the faster cores.
     var slowKind: String { Self.kind(slowName) }
     var fastKind: String {
-        // Some languages have one name for "performance" and "super", and some chips have both kinds.
+        // M5 Pro and Max have performance cores and even faster ones, which go by the same name here.
         let name = Self.kind(fastName)
-        return name == slowKind ? tr("Fastest %@", name) : name
+        return name == slowKind ? tr("%@ (fastest)", name) : name
     }
     var diskFraction: Double { 1 - diskFree / diskTotal }
     /// macOS itself needs room to work, for swap and for updates.
@@ -233,8 +233,7 @@ struct Snapshot {
     private static func kind(_ name: String) -> String {
         switch name {
         case "Efficiency": tr("CPU efficiency")
-        case "Performance": tr("CPU performance")
-        case "Super": tr("CPU super")
+        case "Performance", "Super": tr("CPU performance")
         default: "CPU " + name.lowercased()
         }
     }

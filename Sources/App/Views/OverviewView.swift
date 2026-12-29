@@ -33,11 +33,17 @@ struct OverviewView: View {
                 Text(condition.sentence).font(.system(size: 20, weight: .semibold)).foregroundStyle(Color.ink)
                 Text(facts).font(.system(size: 13)).monospacedDigit().foregroundStyle(Color.ink2)
             }
-            .lineLimit(1).minimumScaleFactor(0.8)
+            .lineLimit(1).minimumScaleFactor(0.8).accessibilityElement(children: .combine)
+            if condition.comesFromApps {
+                Spacer(minLength: 12)
+                Button { pages.open(.processes) } label: {
+                    HStack(spacing: 3) { Text(tr("See which apps weigh the most")); Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)) }.font(.system(size: 13)).hoverWords()
+                }
+                .buttonStyle(.plain).foregroundStyle(Color.blue1).padding(.trailing, 16)
+            }
         }
         .padding(.leading, 4)
         .animation(.easeInOut(duration: 0.3), value: condition)
-        .accessibilityElement(children: .combine)
     }
     private var facts: String {
         [s.sensor(T_HOT)?.now.map { tr("Hottest point %@", Format.temp0($0)) },
