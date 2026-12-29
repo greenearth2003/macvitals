@@ -45,7 +45,7 @@ Sensor sensors[T_COUNT] = {
 // Keys a machine does not have are skipped.
 static const struct { const char *chip, *pcpu, *ecpu, *gpu; } CHIP_KEYS[] = {
     {"Apple M1", "Tp01 Tp05 Tp0D Tp0H Tp0L Tp0P Tp0X Tp0b", "Tp09 Tp0T", "Tg05 Tg0D Tg0L Tg0T"},
-    {"Apple M2", "Tp01 Tp05 Tp09 Tp0D Tp0X Tp0b Tp0f Tp0j", "Tp1h Tp1t Tp1p Tp1l", "Tg0f Tg0j"},
+    {"Apple M2", "Tp01 Tp05 Tp09 Tp0D Tp0X Tp0b Tp0f Tp0j", "Tp1h Tp1t Tp1p Tp1l Te05", "Tg0f Tg0j"},
     {"Apple M3", "Tf04 Tf09 Tf0A Tf0B Tf0D Tf0E Tf44 Tf49 Tf4A Tf4B Tf4D Tf4E", "Te05 Te0L Te0P Te0S", "Tf14 Tf18 Tf19 Tf1A Tf24 Tf28 Tf29 Tf2A"},
     {"Apple M4", "Tp01 Tp05 Tp09 Tp0D Tp0V Tp0Y Tp0b Tp0e", "Te05 Te09 Te0H Te0S", "Tg0G Tg0H Tg0K Tg0L Tg0d Tg0e Tg0j Tg0k Tg1U Tg1k"},
     {"Apple M5", "Tp00 Tp04 Tp08 Tp0C Tp0G Tp0K", "Tp0O Tp0R Tp0U Tp0X Tp0a Tp0d Tp0g Tp0j Tp0m Tp0p Tp0u Tp0y", "Tg0U Tg0X Tg0d Tg0g Tg0j Tg1Y Tg1c Tg1g"},
