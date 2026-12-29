@@ -2,8 +2,11 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [3.1.0] - 2026-12-30
 
+- A calmer look. The eight cards of the overview are now one panel, numbers are larger, and there are fewer frames, shadows, badges and icons.
+- The temperatures on the overview are a table with the highest value of each part since MacVitals was opened.
+- The small temperature chart shows everyday changes better: it reaches 120 °C only when something gets that hot.
 - Fixed: a Mac that had been set up again counted as new, so there was no estimate of its battery. The age now comes from the hours that the battery itself has counted.
 - The Battery page tells a battery that is too young for an estimate from one that has lost almost nothing.
 - Fixed: a Mac that had been on for weeks said so in hours. It now says "23 days 7 h".

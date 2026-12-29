@@ -18,7 +18,7 @@ struct ComputeView: View {
     private var cpu: some View {
         Card(tr("CPU load")) {
             HStack(alignment: .firstTextBaseline) {
-                Ticker(s.ready ? Format.percent(s.cpu) : "–", size: 34)
+                Ticker(s.ready ? Format.percent(s.cpu) : "–", size: 40)
                 Spacer()
                 Legend(items: [(s.slowKind, .green4, Format.percent(s.slowLoad)), (s.fastKind, .blue1, Format.percent(s.fastLoad))])
             }
@@ -31,7 +31,7 @@ struct ComputeView: View {
 
     private var gpu: some View {
         Card(tr("GPU load")) {
-            Ticker(s.gpu.map(Format.percent) ?? "–", size: 34)
+            Ticker(s.gpu.map(Format.percent) ?? "–", size: 40)
             LiveChart(label: tr("GPU load"), traces: [Trace(id: "GPU", color: .aqua3, values: feed.history.gpu)], tick: s.tick, top: 1, format: Format.percent)
             if !s.gpuClocks.isEmpty {
                 caption(tr("Time at each clock speed, in GHz"))
@@ -44,7 +44,7 @@ struct ComputeView: View {
     // MARK: details
 
     private var details: some View {
-        Card(title: tr("Details"), trailing: { ThermalBadge(level: s.thermal) }) {
+        Card(title: tr("Details"), trailing: { if s.thermal > 0 { ThermalBadge(level: s.thermal) } }) {
             VStack(spacing: 0) {
                 heading(s.slowKind, .green4, cores: s.slowCores)
                 row(tr("Clock speed"), speed(s.slowGHz, s.slowTopGHz))

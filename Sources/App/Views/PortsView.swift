@@ -148,7 +148,7 @@ private struct PortCard: View {
         let full = battery.map { BatteryLevel.words($0, charging: charging) }
         return HStack(spacing: 10) {
             Image(systemName: icon).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.ink)
-                .frame(width: 32, height: 32).background(Color.track, in: .rect(cornerRadius: 8, style: .continuous))
+                .frame(width: 32, height: 32).background(Color.track, in: .rect(cornerRadius: Radius.inner, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 7) {
                     Text(name).foregroundStyle(Color.ink)
@@ -178,7 +178,7 @@ private struct PortCard: View {
                 Text(name).font(.system(size: 12)).foregroundStyle(Color.ink2)
                 Spacer(minLength: 0)
                 Live(fmt("%.1f V · %.2f A", p.volts, p.amps)).font(.system(size: 11)).foregroundStyle(Color.ink2)
-                Live(Format.watts(p.watts)).font(.system(size: 15, weight: .semibold, design: .rounded)).foregroundStyle(Color.ink)
+                Live(Format.watts(p.watts)).font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.ink)
             }
             .lineLimit(1).frame(height: 18)
             LiveChart(label: name, traces: [Trace(id: tr("Power"), color: .blue1, values: trace)], tick: tick, floor: 4) { fmt("%.0f W", $0) }
@@ -248,7 +248,7 @@ private struct AirPodsStrip: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: pods.icon).font(.system(size: 15, weight: .medium)).foregroundStyle(Color.ink)
-                .frame(width: 32, height: 32).background(Color.track, in: .rect(cornerRadius: 8, style: .continuous))
+                .frame(width: 32, height: 32).background(Color.track, in: .rect(cornerRadius: Radius.inner, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
                 Text(pods.model).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.ink)
                 Text(status).font(.system(size: 11)).foregroundStyle(Color.ink2)
@@ -301,7 +301,7 @@ private struct FreePort: View {
         }
         .lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.ink2.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [5, 5])))
+        .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(Color.ink2.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [5, 5])))
         .accessibilityElement(children: .combine)
     }
 }

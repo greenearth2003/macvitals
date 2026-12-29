@@ -59,9 +59,9 @@ struct MainView: View {
                     Language.other.apply()
                     model.updateMenuTitle()
                 } label: {
-                    Text(verbatim: Language.other.badge).font(.system(size: 11.5, weight: .bold, design: .rounded))
+                    Text(verbatim: Language.other.badge).font(.system(size: 11, weight: .semibold))
                         .frame(width: 26, height: 18)
-                        .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(lineWidth: 1.5)).modifier(HeaderIcon())
+                        .overlay(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).strokeBorder(lineWidth: 1.3)).modifier(HeaderIcon())
                 }
                 .help(Language.other.invitation).accessibilityLabel(Language.other.invitation)
                 Button {
@@ -81,7 +81,7 @@ struct MainView: View {
 }
 
 private struct HeaderIcon: ViewModifier {
-    func body(content: Content) -> some View { content.frame(width: 34, height: 28).hover(.rect(cornerRadius: 8, style: .continuous)) }
+    func body(content: Content) -> some View { content.frame(width: 34, height: 28).hover(.rect(cornerRadius: Radius.inner, style: .continuous)) }
 }
 
 private struct Uptime: View {
@@ -134,7 +134,7 @@ private struct Page: View {
     }
 }
 
-/// Tabs with a pill that slides to the selected section. In a narrow window they do without their icons.
+/// Tabs with a mark that slides to the selected section. In a narrow window they do without their icons.
 private struct SectionPicker: View {
     @EnvironmentObject private var pages: Pages
     let icons: Bool
@@ -155,11 +155,11 @@ private struct SectionPicker: View {
                         if icons { Image(systemName: section.icon) }
                         Text(section.title)
                     }
-                        .font(.system(size: 13, weight: chosen ? .semibold : .medium))
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(chosen ? Color.ink : .ink2)
                         .lineLimit(1).fixedSize()
                         .padding(.horizontal, 12).padding(.vertical, 7)
-                        .hover(.capsule, on: !chosen)
+                        .hover(.rect(cornerRadius: Radius.inner, style: .continuous), on: !chosen)
                 }
                 .buttonStyle(.plain)
                 .onHover { inside in if inside { pages.prepare(section) } else if pages.next == section { pages.prepare(nil) } }
@@ -168,11 +168,9 @@ private struct SectionPicker: View {
                 .guide(.tab(section))
             }
         }
-        .padding(3)
         .backgroundPreferenceValue(Chosen.self) { chosen in
             GeometryReader { geo in if let chosen { Pill(frame: geo[chosen]) } }
         }
-        .background(Color.track, in: .capsule)
     }
 }
 

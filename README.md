@@ -6,7 +6,7 @@ Temperature, CPU, GPU, memory, network, storage, power and USB-C ports for Apple
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
-  <img alt="Overview: a sentence that says how the Mac is doing, eight cards, and the details of the chosen one" src="docs/images/overview-light.png">
+  <img alt="Overview: a sentence that says how the Mac is doing, eight numbers, and the details of the chosen one" src="docs/images/overview-light.png">
 </picture>
 
 ## Highlights
@@ -94,7 +94,7 @@ To update, click "Check for Updates…" in Settings, or repeat the install. The 
 
 ## The app
 
-- **Overview**: one sentence on how the Mac is doing, and a card each for temperature, CPU, GPU, memory, battery, system power, network and storage. Click a card for its details and the last few minutes.
+- **Overview**: one sentence on how the Mac is doing, and the numbers for temperature, CPU, GPU, memory, battery, system power, network and storage. Click one for its details and the last few minutes.
 - **Compute**: load over time and per core, clock speeds, temperature of each kind of core, and what the GPU is doing. macOS reports the GPU as a whole, not core by core. Efficient cores are green and fast ones blue; any core turns yellow above 50% load, orange above 80% and red above 95%.
 - **Storage**: free space, what fills the drive and what macOS can clear by itself, reading and writing speed, and the wear that the SSD reports about itself: life left, spare cells and the data written since it was new.
 - **Where the power comes from**: battery, charger alone with the battery idle, charger while charging, or charger and battery together when the Mac needs more than the charger gives.
@@ -102,9 +102,9 @@ To update, click "Check for Updates…" in Settings, or repeat the install. The 
 - **Battery**: capacity left, what it was lost to, and where it is heading.
 - **Ports**: MagSafe, USB-C 1, USB-C 2 and so on, and HDMI if your Mac has it. The drawing at the top shows the sides of your Mac with each port in its place; there is one for the MacBook Air, the MacBook Pro and the MacBook Neo, and other Macs get a plain panel. Ports in use are chosen by themselves. Click a port to see only that one, hold ⌘ and click to see several. Each gets a card that names what is plugged in (drive, display, hub, phone, keyboard and so on) with its maker, link speed or resolution, and shows the power through the port and the data read and written. An iPhone or iPad that trusts this Mac shows its exact model, battery and time until full. AirPods show the battery of each bud and the case, over Bluetooth.
 - **Processes**: the busiest ones, by CPU, GPU or memory, with a filter.
-- **Apps that weigh the most**: at the top of the Processes page, three open apps with everything each of them runs. A light bulb marks what would help: quitting one that has not been used for an hour and takes a lot, running one light that works in the background, or reopening one that has grown a lot since it was opened. This goes by measurements, not by a list of names. MacVitals does nothing by itself: you click, and it asks once more.
+- **Apps that weigh the most**: at the top of the Processes page, three open apps with everything each of them runs. A blue button marks what would help: quitting one that has not been used for an hour and takes a lot, running one light that works in the background, or reopening one that has grown a lot since it was opened. This goes by measurements, not by a list of names. MacVitals does nothing by itself: you click, and it asks once more.
   - **Run light** keeps an app on the efficiency cores while you use other apps, so the Mac stays cooler and the battery lasts longer. The app stays open. It gets the performance cores back at once when you return to it, for as long as it plays, records or is in a call, and for up to a minute at a time when it has heavy work, with four minutes between two turns. Work in the background, such as syncing, can take longer. It ends when you turn it off, or quit the app or MacVitals.
-  - **Reopen** and **Quit** ask the app to quit as ⌘Q does. They never force it and delete no files. They are dimmed while the app plays sound, uses the microphone, keeps the screen or the Mac awake, or has a terminal open, and the app's tile says which of these it is and what to do about it. Apps that protect or connect the Mac, such as a VPN, are left alone.
+  - **Reopen** and **Quit** ask the app to quit as ⌘Q does. They never force it and delete no files. They are dimmed while the app plays sound, uses the microphone, keeps the screen or the Mac awake, or has a terminal open, and the line under the app says which of these it is and what to do about it. Apps that protect or connect the Mac, such as a VPN, are left alone.
 - **Pages** are also in the View menu, with ⌘1 to ⌘6.
 - **Guide**: opens by itself the first time, and asks you to click things in the real window. Skip it with Esc; the Help menu brings it back.
 - **Floating window**: the key numbers above your other apps, on every Space and over full-screen apps. Double-click to switch between the full and the compact size, drag it anywhere, press ⇧⌘F in MacVitals to show or hide it.
@@ -223,7 +223,7 @@ MacVitals theo dõi nhiệt độ (°C hoặc °F), CPU, GPU, RAM, mạng, bộ 
 
 Ứng dụng nằm trong `~/Applications`, công cụ dòng lệnh là `~/.local/bin/macvitals`. Nếu máy báo không tìm thấy lệnh `macvitals`, chạy lệnh `echo` ở mục [After installing](#after-installing) rồi mở cửa sổ Terminal mới.
 
-**Máy nặng hoặc nóng:** mở trang **Ứng dụng**. Ở đầu trang là ba ứng dụng đang nặng máy nhất, có biểu tượng bóng đèn nếu nên làm gì đó. MacVitals luôn hỏi lại trước khi làm, không ép ứng dụng thoát và không xoá file nào.
+**Máy nặng hoặc nóng:** mở trang **Ứng dụng**. Ở đầu trang là ba ứng dụng đang nặng máy nhất, nút màu xanh là việc nên làm. MacVitals luôn hỏi lại trước khi làm, không ép ứng dụng thoát và không xoá file nào.
 
 - **Chạy nhẹ**: khi bạn dùng ứng dụng khác, ứng dụng này chạy trên nhân tiết kiệm điện để máy mát hơn. Nó vẫn mở, và vẫn được dùng nhân hiệu năng cao khi cần: ngay khi bạn quay lại, suốt lúc đang phát hoặc gọi, và tối đa 1 phút mỗi lượt khi có việc nặng (các lượt cách nhau 4 phút).
 - **Mở lại** và **Thoát**: dùng được khi ứng dụng không phát âm thanh, không dùng micro, không giữ màn hình hoặc máy thức và không mở terminal. Nếu nút bị mờ, ô của ứng dụng ghi rõ lý do và việc cần làm.

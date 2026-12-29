@@ -51,7 +51,7 @@ struct LiveChart: View {
                     .padding(.horizontal, 4).background(Color.card.opacity(0.8), in: .capsule).offset(y: 3)
                 if let hover { crosshair(at: hover, in: size) }
             }
-            .clipShape(.rect(cornerRadius: 6))
+            .clipShape(.rect(cornerRadius: Radius.small))
             .contentShape(.rect)
             .onContinuousHover { phase in
                 if case .active(let p) = phase { hover = p.x } else { withAnimation(.easeOut(duration: 0.15)) { hover = nil } }
@@ -85,8 +85,8 @@ struct LiveChart: View {
             }
             .font(.system(size: 11)).foregroundStyle(Color.ink)
             .padding(.horizontal, 8).padding(.vertical, 5)
-            .background(.regularMaterial, in: .rect(cornerRadius: 7))
-            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Color.hairline))
+            .background(.regularMaterial, in: .rect(cornerRadius: Radius.inner))
+            .overlay(RoundedRectangle(cornerRadius: Radius.inner).strokeBorder(Color.hairline))
             .fixedSize()
             .alignmentGuide(.leading) { d in px > size.width / 2 ? d.width - px + 10 : -px - 10 }
             .padding(.top, 4)

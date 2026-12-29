@@ -197,7 +197,7 @@ struct FloatingContent: View {
     private func item(_ icon: String, _ text: String, _ level: SensorReading.Level = .normal) -> some View {
         HStack(spacing: 5) {
             Image(systemName: level == .normal ? icon : "flame.fill").font(.system(size: 12)).foregroundStyle(level == .hot ? Color.critical : level == .warm ? .warning : .ink2)
-            Live(text).font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundStyle(Color.ink)
+            Live(text).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.ink)
         }
         .frame(minWidth: 58)
     }

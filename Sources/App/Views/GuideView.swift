@@ -96,8 +96,8 @@ struct GuideView: View {
             .accessibilityElement(children: .contain)
         }
         .padding(18)
-        .background(Color.card, in: .rect(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.hairline))
+        .background(Color.card, in: .rect(cornerRadius: Radius.card, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(Color.hairline))
         .shadow(color: .black.opacity(0.28), radius: 24, y: 8)
         .animation(still ? nil : .easeOut(duration: 0.2), value: done)
         .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
@@ -128,11 +128,11 @@ struct GuideView: View {
     private var text: String {
         switch step {
         case .welcome: tr("A one-minute tour of the important parts. Choose your language and temperature unit first.")
-        case .heat: tr("Each bar shows how close a part is to its own limit. The fuller the bar, the closer. Right now the hottest point is %@. Later, click any card above to see its details.", Format.temp0(feed.now.sensor(T_HOT)?.now ?? feed.now.sensor(T_SOC)?.now ?? 0))
+        case .heat: tr("Each bar shows how close a part is to its own limit. The fuller the bar, the closer. Right now the hottest point is %@. Later, click any of the numbers above to see its details.", Format.temp0(feed.now.sensor(T_HOT)?.now ?? feed.now.sensor(T_SOC)?.now ?? 0))
         case .battery where done && targets[.forecast] == nil: tr("A forecast appears here once your battery has aged enough to measure. A new battery needs a few months.")
         case .battery: done ? tr("Drag the slider below the chart: a cooler battery lasts longer. The estimate improves if you correct the date under “In use since”.") : tr("This page shows how much capacity is left and what used it up.")
         case .ports: done ? tr("Click a port to see what is plugged in, the power through it, and how fast it reads and writes. Hold ⌘ and click to see several.") : tr("This page is about everything you plug into your Mac.")
-        case .apps: done ? tr("These open apps take the most, and a light bulb marks where something would help. “Run light” moves an app to the efficiency cores while you use other apps, and gives it full speed when it needs it. “Reopen” and “Quit” give memory back. MacVitals always asks first. The question mark at the top right explains more.") : tr("This page shows what keeps your Mac busy, and what you can do about it.")
+        case .apps: done ? tr("These open apps take the most, and a blue button marks what would help. “Run light” moves an app to the efficiency cores while you use other apps, and gives it full speed when it needs it. “Reopen” and “Quit” give memory back. MacVitals always asks first. The question mark at the top right explains more.") : tr("This page shows what keeps your Mac busy, and what you can do about it.")
         case .floating: done ? tr("It stays above your other apps. Drag it anywhere, double-click it to shrink it, and click this button again to hide it.") : tr("This button opens a small window with the key numbers. Click it.")
         case .alerts: tr("MacVitals can notify you when the CPU passes %@ or the battery %@. You can change both limits in Settings, behind this button.", Format.temp0(HeatAlerts.cpuLimit.value), Format.temp0(HeatAlerts.batteryLimit.value))
         case .finish: tr("Close this window whenever you like: MacVitals stays in the menu bar and uses even less of your Mac. New versions are under “Check for Updates…” in Settings. To see this tour again, open the Help menu.")
@@ -175,7 +175,8 @@ struct GuideView: View {
 /// The window with a rounded hole in it.
 private struct Spotlight: Shape {
     var rect: CGRect
-    static func radius(_ r: CGRect) -> CGFloat { min(20, min(r.width, r.height) / 2) }
+    /// Six points around a card, or around something small such as a tab.
+    static func radius(_ r: CGRect) -> CGFloat { min((r.height > 60 ? Radius.card : Radius.inner) + 6, min(r.width, r.height) / 2) }
     var animatableData: CGRect.AnimatableData {
         get { rect.animatableData }
         set { rect.animatableData = newValue }

@@ -55,7 +55,7 @@ struct PortMap: View {
                     // The metal inside lights up while something is plugged in.
                     SocketShape(socket: .init(port.name), inside: !port.used ? .metal : port.charging ? .good : .blue1)
                         .padding(5)
-                        .overlay { if chosen || hovering { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.blue1.opacity(chosen ? 1 : 0.45), lineWidth: 2) } }
+                        .overlay { if chosen || hovering { RoundedRectangle(cornerRadius: Radius.inner, style: .continuous).strokeBorder(Color.blue1.opacity(chosen ? 1 : 0.45), lineWidth: 2) } }
                         .frame(height: 28).padding(.top, 25)
                     Rectangle().fill(chosen ? Color.blue1 : .ink2.opacity(0.55)).frame(width: 1, height: 20)
                     VStack(spacing: 1) {
@@ -68,7 +68,7 @@ struct PortMap: View {
                     }
                     .lineLimit(1).minimumScaleFactor(0.8)
                     .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(Color.blue1.opacity(chosen ? 0.14 : hovering ? 0.06 : 0), in: .rect(cornerRadius: 9, style: .continuous))
+                    .background(Color.blue1.opacity(chosen ? 0.14 : hovering ? 0.06 : 0), in: .rect(cornerRadius: Radius.inner, style: .continuous))
                 }
                 .frame(maxWidth: .infinity).contentShape(.rect)
             }

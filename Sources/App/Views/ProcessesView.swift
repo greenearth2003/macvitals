@@ -39,7 +39,7 @@ struct ProcessesView: View {
                     }
                 }
                 .padding(.horizontal, 10).padding(.vertical, 6)
-                .background(Color.track.opacity(0.7), in: .capsule)
+                .background(Color.track.opacity(0.7), in: .rect(cornerRadius: Radius.inner, style: .continuous))
                 .frame(maxWidth: 280)
                 Spacer()
                 Picker(tr("Sort by"), selection: $order) { Text("CPU").tag(Order.cpu); Text("GPU").tag(Order.gpu); Text(tr("Memory")).tag(Order.memory) }
@@ -110,7 +110,7 @@ struct ProcessesView: View {
             }
             .font(.system(size: 13)).foregroundStyle(Color.ink)
             .padding(.horizontal, 8).padding(.vertical, 5)
-            .background(Color.track.opacity(hovering ? 0.8 : 0), in: .rect(cornerRadius: 8))
+            .background(Color.track.opacity(hovering ? 0.8 : 0), in: .rect(cornerRadius: Radius.inner, style: .continuous))
             .onHover { hovering = $0 }
             .animation(.easeOut(duration: 0.12), value: hovering)
             .accessibilityElement(children: .combine)

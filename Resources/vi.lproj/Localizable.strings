@@ -33,8 +33,6 @@
 "Memory is running short" = "RAM sắp hết";
 "Storage is almost full" = "Bộ nhớ trong gần đầy";
 "The battery is almost empty" = "Pin gần cạn";
-"Hottest point %@" = "Điểm nóng nhất %@";
-"battery %@" = "pin %@";
 "Battery taking %@" = "Pin nhận %@";
 "%@ free" = "Còn trống %@";
 "Free" = "Còn trống";
@@ -57,10 +55,9 @@
 "CPU efficiency" = "CPU tiết kiệm điện";
 "CPU performance" = "CPU hiệu năng cao";
 "%@ (fastest)" = "%@ nhất";
-"Normal" = "Bình thường";
-"Warm, ages faster" = "Hơi nóng, pin nhanh chai";
 "Too hot" = "Quá nóng";
 "Highest %@" = "Cao nhất %@";
+"highest %@ since launch" = "cao nhất %@ từ lúc mở app";
 "Hottest point" = "Điểm nóng nhất";
 "Highest since launch" = "Cao nhất từ lúc mở app";
 "SoC average" = "Trung bình cả chip";
@@ -352,7 +349,7 @@
 "Welcome to MacVitals" = "Chào mừng đến với MacVitals";
 "A one-minute tour of the important parts. Choose your language and temperature unit first." = "Dành một phút xem các phần chính nhé. Trước tiên, hãy chọn ngôn ngữ và đơn vị nhiệt độ.";
 "How hot is your Mac?" = "Máy đang nóng cỡ nào?";
-"Each bar shows how close a part is to its own limit. The fuller the bar, the closer. Right now the hottest point is %@. Later, click any card above to see its details." = "Mỗi thanh cho biết bộ phận đó còn cách giới hạn của nó bao xa. Thanh càng đầy thì càng gần giới hạn. Lúc này, điểm nóng nhất là %@. Sau này, bấm vào ô bất kỳ ở trên để xem chi tiết của ô đó.";
+"Each bar shows how close a part is to its own limit. The fuller the bar, the closer. Right now the hottest point is %@. Later, click any of the numbers above to see its details." = "Mỗi thanh cho biết bộ phận đó còn cách giới hạn của nó bao xa. Thanh càng đầy thì càng gần giới hạn. Lúc này, điểm nóng nhất là %@. Sau này, bấm vào con số bất kỳ ở trên để xem chi tiết.";
 "Click Battery" = "Bấm vào Pin";
 "This page shows how much capacity is left and what used it up." = "Trang này cho biết pin còn bao nhiêu dung lượng và chai vì đâu.";
 "How fast will the battery wear out?" = "Pin sẽ chai nhanh cỡ nào?";
@@ -362,7 +359,7 @@
 "Now click Processes" = "Giờ bấm vào Ứng dụng";
 "This page shows what keeps your Mac busy, and what you can do about it." = "Trang này cho biết điều gì đang làm máy bận, và bạn có thể làm gì.";
 "When your Mac is slow or hot" = "Khi máy chậm hoặc nóng";
-"These open apps take the most, and a light bulb marks where something would help. “Run light” moves an app to the efficiency cores while you use other apps, and gives it full speed when it needs it. “Reopen” and “Quit” give memory back. MacVitals always asks first. The question mark at the top right explains more." = "Đây là các ứng dụng đang nặng máy nhất, bóng đèn cho biết chỗ nào nên xử lý. “Chạy nhẹ” đưa ứng dụng sang nhân tiết kiệm điện khi bạn dùng ứng dụng khác, và vẫn cho đủ tốc độ khi cần. “Mở lại” và “Thoát” lấy lại RAM. MacVitals luôn hỏi trước khi làm. Bấm dấu hỏi ở góc phải để xem kỹ hơn.";
+"These open apps take the most, and a blue button marks what would help. “Run light” moves an app to the efficiency cores while you use other apps, and gives it full speed when it needs it. “Reopen” and “Quit” give memory back. MacVitals always asks first. The question mark at the top right explains more." = "Đây là các ứng dụng đang nặng máy nhất, nút màu xanh là việc nên làm. “Chạy nhẹ” đưa ứng dụng sang nhân tiết kiệm điện khi bạn dùng ứng dụng khác, và vẫn cho đủ tốc độ khi cần. “Mở lại” và “Thoát” lấy lại RAM. MacVitals luôn hỏi trước khi làm. Bấm dấu hỏi ở góc phải để xem kỹ hơn.";
 "What goes through each port" = "Từng cổng đang làm gì";
 "Click a port to see what is plugged in, the power through it, and how fast it reads and writes. Hold ⌘ and click to see several." = "Bấm vào một cổng để xem thiết bị đang cắm, nguồn vào, nguồn ra và tốc độ đọc, ghi. Giữ ⌘ rồi bấm để xem nhiều cổng.";
 "Try the floating window" = "Thử cửa sổ nổi";
@@ -416,7 +413,6 @@
 "%@ in use" = "Đã dùng %@";
 "Almost full" = "Gần đầy";
 "Filling up" = "Sắp đầy";
-"Healthy" = "Còn tốt";
 "Worn out, back up your data" = "Đã mòn, hãy sao lưu dữ liệu";
 "Life left" = "Tuổi thọ còn lại";
 "The SSD counts this itself, against the amount of writing it was built for." = "SSD tự tính, so với lượng ghi mà nó được thiết kế để chịu.";
