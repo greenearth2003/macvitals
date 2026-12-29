@@ -2,6 +2,10 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.1.2] - 2026-12-29
+
+- Fixed: the temperature of the efficiency cores (CPU E) was always `n/a` on a MacBook Air M2. Found, fixed and checked on a real one by phungpx ([#1](https://github.com/greenearth2003/macvitals/pull/1)). M2 Pro, Max and Ultra use the same list of sensors and have not been checked.
+
 ## [2.1.1] - 2026-12-28
 
 - Fixed: 2.1.0 showed the two USB-C ports on the left of a MacBook Air M4 in each other's place, so a device appeared on the wrong port. USB-C 1 is the one next to the screen again. Other MacBooks were affected if macOS numbers their ports the same way.
@@ -40,6 +44,7 @@ First release.
 - Where the power comes from: battery, charger, or both.
 - Heat alerts with limits you can set for the CPU and the battery.
 
+[2.1.2]: https://github.com/greenearth2003/macvitals/releases/tag/v2.1.2
 [2.1.1]: https://github.com/greenearth2003/macvitals/releases/tag/v2.1.1
 [2.1.0]: https://github.com/greenearth2003/macvitals/releases/tag/v2.1.0
 [2.0.0]: https://github.com/greenearth2003/macvitals/releases/tag/v2.0.0

@@ -146,7 +146,7 @@ The date the battery entered service matters a lot. MacVitals guesses it from wh
 
 ## Good to know
 
-- **Sensors are undocumented.** Temperatures come from the SMC with a table of keys per chip. Only the M4 has been checked against a real machine. The table is based on the one in the [Stats](https://github.com/exelban/stats) project ([notice](THIRD_PARTY_NOTICES.md)). On chips with three kinds of cores, the clock speed of the middle kind is not shown. If yours look wrong, open an issue with the output of `macvitals --sensors`.
+- **Sensors are undocumented.** Temperatures come from the SMC with a table of keys per chip. Only the M4, and the CPU temperatures of a MacBook Air M2, have been checked against a real machine. The table is based on the one in the [Stats](https://github.com/exelban/stats) project ([notice](THIRD_PARTY_NOTICES.md)). On chips with three kinds of cores, the clock speed of the middle kind is not shown. If yours look wrong, open an issue with the output of `macvitals --sensors`.
 - **Ports are undocumented too.** The page was checked on a MacBook Air M4 with a MagSafe charger, a USB hub and a display. Data rates count USB traffic and followed a USB 2.0 test load on the right port; a fast drive, Thunderbolt devices and other Macs have not been tested. HDMI is recognised from how other Macs describe it, and shows the display but no power or data rate. The headphone jack and the SD card slot are drawn but not measured. The picture for a display travels separately and is not counted.
 - **CPU power in watts is missing** because macOS gives it only to administrators. System power is shown instead.
 - **Privacy.** MacVitals makes no network connections. Battery readings stay in `~/Library/Application Support/macvitals`.

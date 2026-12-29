@@ -41,7 +41,8 @@ Sensor sensors[T_COUNT] = {
 };
 
 // SMC keys are undocumented and differ per chip. The table is based on the one in the Stats project
-// (github.com/exelban/stats, see THIRD_PARTY_NOTICES.md). Only M4 was checked on real hardware.
+// (github.com/exelban/stats, see THIRD_PARTY_NOTICES.md). Only M4 and the CPU keys
+// of a MacBook Air M2 were checked on real hardware.
 // Keys a machine does not have are skipped.
 static const struct { const char *chip, *pcpu, *ecpu, *gpu; } CHIP_KEYS[] = {
     {"Apple M1", "Tp01 Tp05 Tp0D Tp0H Tp0L Tp0P Tp0X Tp0b", "Tp09 Tp0T", "Tg05 Tg0D Tg0L Tg0T"},

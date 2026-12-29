@@ -52,7 +52,7 @@ codesign --verify ~/Applications/MacVitals.app && echo "app is intact"
 open ~/Applications/MacVitals.app
 ```
 
-`--once` must exit with status 0 and show a CPU temperature between about 30 and 110 °C. Some sensors may say `n/a`: sensor names differ per chip, and only the M4 was checked by the author. If every temperature is `n/a`, tell the user, and suggest opening an issue with the output of `macvitals --sensors`.
+`--once` must exit with status 0 and show a CPU temperature between about 30 and 110 °C. Some sensors may say `n/a`: sensor names differ per chip, and only the M4 and the CPU temperatures of a MacBook Air M2 were checked on real machines. If every temperature is `n/a`, tell the user, and suggest opening an issue with the output of `macvitals --sensors`.
 
 ## 4. Finish
 
