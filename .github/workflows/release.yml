@@ -1,0 +1,52 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+jobs:
+  release:
+    runs-on: macos-15
+    timeout-minutes: 20
+    permissions:
+      contents: write        # create the release
+      id-token: write        # sign the attestation
+      attestations: write    # store the attestation
+    steps:
+      # Pinned to commits, because this job can write to the repository.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0     # the whole history, to see whether the tag is on main
+          persist-credentials: false
+      - name: Check the tag and collect the release notes
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          plist="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
+          if [ "$version" != "$plist" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $plist in Resources/Info.plist"; exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::Tag $GITHUB_REF_NAME is not on main"; exit 1
+          fi
+          awk -v heading="## [$version]" '/^## \[/ { found = index($0, heading) == 1; next } found' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error::CHANGELOG.md has no notes for $version"; exit 1
+          fi
+      - run: make CFLAGS="-O2 -Wall -Wextra -Werror"
+      - run: make test
+      - run: make dist
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            build/dist/MacVitals-arm64.zip
+            build/dist/macvitals-cli-arm64.tar.gz
+            install.sh
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" --verify-tag
+          --title "MacVitals ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"
+          build/dist/MacVitals-arm64.zip build/dist/macvitals-cli-arm64.tar.gz build/dist/SHA256SUMS install.sh

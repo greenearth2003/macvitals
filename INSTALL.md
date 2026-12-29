@@ -35,14 +35,11 @@ If `~/macvitals` already exists, look at it first: if it is this repository, run
 
 ```sh
 cd "$(mktemp -d)" &&
-curl -fsSL --remote-name-all https://github.com/greenearth2003/macvitals/releases/latest/download/{MacVitals-arm64.zip,macvitals-cli-arm64.tar.gz,SHA256SUMS} &&
-shasum -a 256 -c SHA256SUMS &&
-mkdir -p ~/Applications ~/.local/bin &&
-ditto -xk MacVitals-arm64.zip ~/Applications &&
-tar -xzf macvitals-cli-arm64.tar.gz -C ~/.local/bin macvitals
+curl -fsSLO https://github.com/greenearth2003/macvitals/releases/latest/download/install.sh &&
+cat install.sh
 ```
 
-Both checksum lines must say `OK`. If not, stop: do not install the files.
+Read the script. If it does only what this page describes, run `sh install.sh` in the same folder. It checks the Mac and the checksums, installs both parts and opens the app. If it stops with an error, nothing may have been installed: show the user the message, and do not work around it.
 
 ## 3. Verify
 
@@ -66,7 +63,7 @@ open ~/Applications/MacVitals.app
 |---|---|
 | `redefinition of module 'SwiftBridging'` | The Makefile works around this. Make sure you build with `make`, not by calling `swiftc` yourself. |
 | Other build errors | Use way B, and show the user the first error. |
-| "Apple could not verify MacVitals" | The zip was downloaded with a browser. Use way A, or the `curl` commands of way B. |
+| "Apple could not verify MacVitals" | The zip was downloaded with a browser. Use way A, or `install.sh` of way B. |
 | The app is killed or blocked at launch | Probably a company policy. Do not work around it; the user has to ask their IT department. |
 
 ## Uninstall

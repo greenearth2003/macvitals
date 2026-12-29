@@ -2,6 +2,11 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+- Installs and updates with one command: `curl -fsSL https://github.com/greenearth2003/macvitals/releases/latest/download/install.sh | sh`.
+- Releases are built by GitHub Actions from the tagged source, with an attestation that `gh attestation verify` can check.
+
 ## [3.0.0] - 2026-12-29
 
 - New overview. One sentence says how the Mac is doing or names what needs attention, eight cards show the numbers, and a click on a card shows its details below.

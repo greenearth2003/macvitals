@@ -55,19 +55,25 @@ You need Apple silicon (any M-series chip, or a MacBook Neo) and macOS 14 or lat
 
 ### Quick: ready-made
 
-Paste this into Terminal. It downloads the latest release, checks it, installs it and opens the app.
+Paste this into Terminal. It downloads the latest release, checks it, installs it and opens the app. Run it again to update.
 
 ```sh
-cd "$(mktemp -d)" &&
-curl -fsSL --remote-name-all https://github.com/greenearth2003/macvitals/releases/latest/download/{MacVitals-arm64.zip,macvitals-cli-arm64.tar.gz,SHA256SUMS} &&
-shasum -a 256 -c SHA256SUMS &&
-mkdir -p ~/Applications ~/.local/bin &&
-ditto -xk MacVitals-arm64.zip ~/Applications &&
-tar -xzf macvitals-cli-arm64.tar.gz -C ~/.local/bin macvitals &&
-open ~/Applications/MacVitals.app
+curl -fsSL https://github.com/greenearth2003/macvitals/releases/latest/download/install.sh | sh
 ```
 
-The release is not notarized by Apple. If you download the zip with a browser instead, macOS will block the app; use the commands above or build it yourself.
+To read the script before running it:
+
+```sh
+curl -fsSLO https://github.com/greenearth2003/macvitals/releases/latest/download/install.sh
+less install.sh
+sh install.sh
+```
+
+Put `MACVITALS_VERSION=vX.Y.Z` before `sh` to install a certain release.
+
+Releases are built by GitHub Actions from the tagged source. With the [GitHub CLI](https://cli.github.com) you can check that for a file you downloaded: `gh attestation verify install.sh -R greenearth2003/macvitals`.
+
+The release is not notarized by Apple. If you download the zip with a browser instead, macOS will block the app; use the command above or build it yourself.
 
 ### From source
 
