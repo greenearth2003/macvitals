@@ -2,6 +2,15 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.2.0] - 2026-12-29
+
+- An iPhone or iPad on a cable shows its exact model, such as "iPhone XS Max", how full its battery is, and roughly how long until it is full. It has to be unlocked and trust this Mac. Checked with an iPhone XS Max.
+- AirPods that are connected to this Mac, or whose case is on a cable to it, show their model, the battery of each bud and the case, and roughly how long until they are full. macOS reports the case only while its lid is open with a bud inside. Checked with AirPods Pro, except for charging.
+- The terminal tool shows the same with `--ports`.
+- Fixed: the panel under the menu bar item was hard to read, because macOS lets what is behind it shine through. It now has a solid background, light or dark.
+- Measures with less work. The Processes page now reads your own processes directly and asks `ps` for those of the system every 10 seconds instead of every 2, which takes about a fifth of the processor time. Network, battery and clock speed readings are lighter too.
+- Opens sooner: the sensors are ready after about 95 ms instead of 160 ms, because ports and processes are first read when you look at them.
+
 ## [2.1.3] - 2026-12-29
 
 - Uses less memory: about 57 MB instead of 83 MB on a Retina display after visiting every page. macOS no longer keeps a picture of the window for the next restart, pages you have not opened for a minute are let go, and hidden pages go at once when macOS runs short of memory.

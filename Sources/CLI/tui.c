@@ -426,8 +426,9 @@ int main(int argc, char **argv) {
     if (!vitals_open()) return fputs("macvitals: needs a Mac with Apple Silicon\n", stderr), 1;
     if (dump) return vitals_list_sensors();
     if (battery) return wear_log(), wear_report(), 0;
-    if (plugged) return sleep(1), ports_sample(), ports_report(), 0;
+    if (plugged) return ports_sample(), sleep(1), ports_sample(), ports_report(), 0;
 
+    vitals_sample(S_PROCS);
     if (once || !isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)) {
         sleep(1);
         sample();

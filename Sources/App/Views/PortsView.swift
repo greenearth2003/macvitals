@@ -24,6 +24,7 @@ struct PortsView: View {
                     .font(.system(size: 11)).foregroundStyle(Color.ink2).lineLimit(1).frame(height: 14)
                 }
                 .guide(.ports)
+                ForEach(feed.now.airpods) { AirPodsStrip(pods: $0) }
                 cards(shown).overlay { Veil(shown: ids) }
             }
         }
@@ -66,7 +67,7 @@ struct PortsView: View {
                         }
                         ForEach(row.count..<across, id: \.self) { _ in Color.clear }
                     }
-                    .modifier(RowHeight(least: 290 + 42 * Double(lines), fills: shown.count <= across))
+                    .modifier(RowHeight(least: 290 + 42 * Double(lines), fills: shown.count <= across, taken: Double(feed.now.airpods.count) * (AirPodsStrip.height + 14)))
                 }
             }
         }
@@ -75,10 +76,10 @@ struct PortsView: View {
 
 /// Cards in a row are equally tall, so their charts line up. A single row also uses the free height of the window.
 private struct RowHeight: ViewModifier {
-    let least: Double, fills: Bool
+    let least: Double, fills: Bool, taken: Double
     func body(content: Content) -> some View {
         if fills {
-            content.containerRelativeFrame(.vertical) { height, _ in min(max(least, height - 271), least + 190) }
+            content.containerRelativeFrame(.vertical) { height, _ in min(max(least, height - 271 - taken), least + 190) }
         } else {
             content.frame(height: least)
         }
@@ -99,7 +100,7 @@ private struct PortCard: View {
                         .help(tr("Often a cable, or a device that only takes power."))
                 }
                 ForEach(port.devices) { d in
-                    row(d.icon, d.name.isEmpty ? d.kindName : d.name, detail(d), depth: d.depth, read: d.read, write: d.write)
+                    row(d.icon, d.name.isEmpty ? d.kindName : d.name, detail(d), depth: d.depth, read: d.read, write: d.write, battery: d.battery, charging: d.charging)
                 }
             }
             .frame(height: 42 * Double(lines) - 10, alignment: .top)       // the same in every card of the row
@@ -131,20 +132,29 @@ private struct PortCard: View {
     // MARK: devices
 
     private func detail(_ d: DeviceReading) -> String {
-        var parts = d.name.isEmpty ? [] : [d.kindName]
+        if d.locked { return tr("Unlock it and tap Trust to see its battery") }
+        var parts = d.name.isEmpty || d.mobile ? [] : [d.kindName]
         if !d.maker.isEmpty, !d.name.hasPrefix(d.maker), d.kind != DEVICE_CHARGER { parts.append(d.maker) }
+        if d.battery == 100 { parts = [tr("Fully charged")] }
+        else if let left = d.minutesToFull { parts = [tr("Full in about %@", Format.rough(left))] }
+        else if d.mobile, d.battery != nil, !d.charging { parts = [tr("Not charging now")] }
         if let screen = d.screen { parts.append(screen) }
         // A video adapter only introduces itself over USB, so its link speed says nothing.
         if let link = d.link, d.kind != DEVICE_ADAPTER, d.kind != DEVICE_DISPLAY { parts.append(Format.link(link)) }
         if d.kind == DEVICE_CHARGER, let watts = port.chargerWatts, let volts = port.chargerVolts { parts.append(tr("up to %.0f W at %.0f V", watts, volts)) }
         return parts.joined(separator: " · ")
     }
-    private func row(_ icon: String, _ name: String, _ detail: String, depth: Int = 0, read: Double? = nil, write: Double? = nil) -> some View {
-        HStack(spacing: 10) {
+    private func row(_ icon: String, _ name: String, _ detail: String, depth: Int = 0, read: Double? = nil, write: Double? = nil, battery: Int? = nil, charging: Bool = false) -> some View {
+        let full = battery.map { BatteryLevel.words($0, charging: charging) }
+        return HStack(spacing: 10) {
             Image(systemName: icon).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.ink)
                 .frame(width: 32, height: 32).background(Color.track, in: .rect(cornerRadius: 8, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
-                Text(name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.ink)
+                HStack(spacing: 7) {
+                    Text(name).foregroundStyle(Color.ink)
+                    if let battery { BatteryLevel(level: battery, charging: charging) }
+                }
+                .font(.system(size: 13, weight: .semibold))
                 if !detail.isEmpty { Text(detail).font(.system(size: 11)).foregroundStyle(Color.ink2) }
             }
             .lineLimit(1).truncationMode(.tail)
@@ -156,7 +166,7 @@ private struct PortCard: View {
         }
         .frame(height: 32)
         .padding(.leading, Double(min(depth, 3)) * 16)
-        .help(detail.isEmpty ? name : name + "\n" + detail)
+        .help([name, full, detail].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n"))
         .accessibilityElement(children: .combine)
     }
 
@@ -212,6 +222,72 @@ private struct PortCard: View {
             }
         }
         .frame(maxHeight: .infinity)
+    }
+}
+
+/// How full the battery of a device is, with a bolt while it charges.
+private struct BatteryLevel: View {
+    let level: Int, charging: Bool
+    static func words(_ level: Int, charging: Bool) -> String { charging ? tr("Battery %d%%, charging", level) : tr("Battery %d%%", level) }
+
+    var body: some View {
+        HStack(spacing: 2) {
+            Image(systemName: charging ? "bolt.fill" : "battery.\((level + 12) / 25 * 25)percent").font(.system(size: 11)).foregroundStyle(charging ? Color.good : level <= 20 ? .critical : .ink2)
+            Live("\(level)%").foregroundStyle(Color.ink)
+        }
+        .fixedSize()
+        .accessibilityElement(children: .ignore).accessibilityLabel(Self.words(level, charging: charging))
+    }
+}
+
+/// The model of AirPods, and how full each bud and the case are.
+private struct AirPodsStrip: View {
+    static let height = 60.0
+    let pods: AirPodsReading
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: pods.icon).font(.system(size: 15, weight: .medium)).foregroundStyle(Color.ink)
+                .frame(width: 32, height: 32).background(Color.track, in: .rect(cornerRadius: 8, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(pods.model).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.ink)
+                Text(status).font(.system(size: 11)).foregroundStyle(Color.ink2)
+            }
+            Spacer(minLength: 8)
+            HStack(spacing: 24) {
+                ForEach(pods.parts) { part in
+                    VStack(alignment: .trailing, spacing: 1) {
+                        BatteryLevel(level: part.level, charging: part.charging).font(.system(size: 13, weight: .semibold))
+                        Text(name(part.id)).font(.system(size: 11)).foregroundStyle(Color.ink2)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .opacity(pods.bluetooth ? 1 : 0.6)
+        }
+        .lineLimit(1).padding(.horizontal, 16)
+        .frame(height: Self.height)
+        .modifier(CardSurface())
+        .help(tr("AirPods report their battery over Bluetooth, not over the cable. The case joins in while its lid is open with a bud inside."))
+    }
+
+    private var status: String {
+        var words: [String] = []
+        if pods.bluetooth { words.append(pods.cable ? tr("Connected by Bluetooth and cable") : tr("Connected by Bluetooth")) }
+        else if let age = pods.age { words.append(tr("Battery as of %@ ago. Open the lid to update it", Format.duration(age))) }
+        else { words.append(tr("Open the lid near this Mac to see the battery")) }
+        if pods.bluetooth, pods.cable, !pods.parts.contains(where: { $0.id == .box }) { words.append(tr("Put a bud in the case and leave the lid open to see the case")) }
+        else if let left = pods.minutesToFull { words.append(tr("Full in about %@", Format.rough(left))) }
+        else if pods.parts.contains(where: \.charging) { words.append(tr("Charging, working out how long it takes")) }
+        return words.joined(separator: " · ")
+    }
+    private func name(_ part: AirPodsReading.Part.Kind) -> String {
+        switch part {
+        case .left: tr("Left bud")
+        case .right: tr("Right bud")
+        case .box: tr("Case")
+        case .whole: tr("Battery")
+        }
     }
 }
 

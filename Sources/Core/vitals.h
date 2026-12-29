@@ -23,7 +23,14 @@ typedef struct {
 
 enum { POWER_BATTERY, POWER_CHARGING, POWER_DIRECT, POWER_BOTH };  // DIRECT: charger only, battery idle
 
-typedef struct { int pid; long rss_kb; long centisec; float cpu; char name[80]; } Proc;
+typedef struct {
+    int pid;
+    long rss_kb;
+    double seconds;                // of processor time since it started
+    float cpu;                     // percent of one core
+    uint64_t start, image;         // tell a process from a later one with the same id, and from what it was before exec
+    char name[80];
+} Proc;
 
 typedef struct {
     int cores, ecores;             // the slower cores come first
@@ -50,13 +57,14 @@ extern Proc procs[MAX_PROCS];
 extern int nprocs;
 
 bool vitals_open(void);            // false if this is not an Apple Silicon Mac
+                                   // Takes the first reading of every rate, except for processes and ports
 
 // What to sample. Asking only for what is on screen keeps the small views cheap.
 enum {
     S_CPU = 1, S_MEM = 2, S_NET = 4, S_DISK = 8, S_GPU = 16, S_CLOCKS = 32, S_POWER = 64, S_BATTERY = 128, S_THERMAL = 256,
     S_TEMP_CPU = 512,              // only T_PCPU, or T_SOC where that is missing
     S_TEMPS = 1024,                // every sensor
-    S_PROCS = 2048,                // by far the most expensive
+    S_PROCS = 2048,                // the most expensive whenever it has to ask ps
     S_TEMP_BATT = 4096,            // only T_BATT
     S_PORTS = 8192,                // see ports.h
     S_ALL = 16383

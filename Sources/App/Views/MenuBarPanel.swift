@@ -49,5 +49,6 @@ struct MenuBarPanel: View {
             }
         }
         .padding(16).frame(width: 300)
+        .background(Color.card)      // the panel of macOS lets what is behind it through, which can be as grey as the text
     }
 }

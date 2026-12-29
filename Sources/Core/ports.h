@@ -2,6 +2,8 @@
 #ifndef PORTS_H
 #define PORTS_H
 
+#include "airpods.h"
+
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -40,11 +42,19 @@ typedef struct {
     double in, out;              // bytes per second into and out of the Mac, or NONE: only storage and network adapters count them
     int64_t product, serial;     // for displays, to look up the resolution
     uint32_t location;           // for USB devices: the place in the tree of hubs
+    bool mobile;                 // an iPhone, iPad or iPod: only these say how full their battery is
+    int battery;                 // percent, or -1 if unknown
+    bool charging;
+    int minutes;                 // until it is full, roughly, or -1
+    bool locked;                 // it has to be unlocked and trust this Mac first
+    int airpods;                 // index into airpods if this is their case, or -1
 } PortDevice;
 
 extern Port ports[MAX_PORTS];
 extern PortDevice port_devices[MAX_DEVICES];
 extern int nports, nport_devices;
+extern AirPods airpods[MAX_AIRPODS];  // over Bluetooth, over a cable or neither
+extern int nairpods;
 
 void ports_sample(void);
 void ports_report(void);         // prints them

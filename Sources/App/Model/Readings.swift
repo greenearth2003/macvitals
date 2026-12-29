@@ -91,9 +91,14 @@ struct DeviceReading: Identifiable, Equatable {
     let link: Double?                     // bits per second
     let read: Double?, write: Double?     // bytes per second
     let screen: String?                   // "1920 × 1080, 75 Hz"
+    /// Only an iPhone, iPad or iPod says how full its battery is, and only once it trusts this Mac.
+    var mobile = false, locked = false
+    var battery: Int?, charging = false, minutesToFull: Int?
+    var airpods = false                   // the charging case of AirPods that are paired with this Mac
 
     var kindName: String {
-        switch kind {
+        if airpods { return tr("Charging case") }
+        return switch kind {
         case DEVICE_CHARGER: tr("Charger")
         case DEVICE_DISPLAY: tr("Display")
         case DEVICE_HUB: tr("Hub")
@@ -112,13 +117,14 @@ struct DeviceReading: Identifiable, Equatable {
         }
     }
     var icon: String {
-        switch kind {
+        if airpods { return "airpodspro.chargingcase.wireless.fill" }
+        return switch kind {
         case DEVICE_CHARGER: "powerplug.fill"
         case DEVICE_DISPLAY: "display"
         case DEVICE_HUB: "point.3.connected.trianglepath.dotted"
         case DEVICE_STORAGE: "externaldrive.fill"
         case DEVICE_CAMERA: "web.camera.fill"
-        case DEVICE_PHONE: "iphone"
+        case DEVICE_PHONE: name.hasPrefix("iPad") ? "ipad" : "iphone"
         case DEVICE_PRINTER: "printer.fill"
         case DEVICE_NETWORK: "network"
         case DEVICE_AUDIO: "headphones"
@@ -128,6 +134,26 @@ struct DeviceReading: Identifiable, Equatable {
         case DEVICE_THUNDERBOLT: "bolt.horizontal.fill"
         default: "cable.connector"
         }
+    }
+}
+
+/// AirPods that are in use on this Mac, or whose case is on a cable to it.
+struct AirPodsReading: Identifiable, Equatable {
+    struct Part: Identifiable, Equatable {
+        enum Kind { case left, right, box, whole }
+        let id: Kind, level: Int, charging: Bool
+    }
+    let id: String, model: String
+    let bluetooth: Bool, cable: Bool
+    let parts: [Part]                     // only those that say how full they are
+    let minutesToFull: Int?
+    let age: Int?                         // minutes since they last said so
+
+    var icon: String {
+        if model.hasPrefix("AirPods Max") { return "airpodsmax" }
+        if model.hasPrefix("AirPods Pro") { return "airpodspro" }
+        if model.hasPrefix("AirPods") { return model == "AirPods" || model == "AirPods 2" ? "airpods" : "airpods.gen3" }
+        return "headphones"
     }
 }
 
@@ -153,6 +179,7 @@ struct Snapshot {
     var sensors: [SensorReading] = []
     var processes: [ProcessRow] = []
     var ports: [PortReading]?      // nil until they are measured
+    var airpods: [AirPodsReading] = []
     var boot = Date()
 
     var memUsed: Double { memApp + memWired + memCompressed }

@@ -6,10 +6,13 @@
 //   volts and amps from a charger   AppleSMC, keys VD0R and ID0R; AC-W is the port controller in use
 //   bytes through a port            IOReport, counters of the USB-C controllers (ATC0 is the first)
 //   bytes of one device             IORegistry for storage, sysctl for network adapters
+//   model and battery of an iPhone  MobileDevice, see phone.c
+//   model and battery of AirPods    system_profiler, see airpods.c
 
 #include "ports.h"
 
 #include "ioreport.h"
+#include "phone.h"
 #include "smc.h"
 #include "vitals.h"
 
@@ -25,6 +28,8 @@
 Port ports[MAX_PORTS];
 PortDevice port_devices[MAX_DEVICES];
 int nports, nport_devices;
+AirPods airpods[MAX_AIRPODS];
+int nairpods;
 
 // What is needed to find a port's readings, next to `ports`.
 static struct {
@@ -328,7 +333,7 @@ static void sample_port(int i, int charging) {
 static PortDevice *add_device(int port, uint64_t id, DeviceKind kind) {
     if (nport_devices == MAX_DEVICES) return NULL;
     PortDevice *d = &port_devices[nport_devices++];
-    *d = (PortDevice){.port = port, .id = id, .kind = kind, .link = NONE, .in = NONE, .out = NONE, .product = -1, .serial = -1};
+    *d = (PortDevice){.port = port, .id = id, .kind = kind, .link = NONE, .in = NONE, .out = NONE, .product = -1, .serial = -1, .battery = -1, .minutes = -1, .airpods = -1};
     return d;
 }
 
@@ -424,6 +429,19 @@ static int usb_port(io_service_t device) {
     return port < 0 ? add_port(1, "USB-A", CODE, 0) : port;
 }
 
+// The case itself says nothing over the cable but its serial number, which macOS also knows from Bluetooth.
+static void add_airpods_case(io_service_t e, PortDevice *d) {
+    char serial[32];
+    d->kind = DEVICE_AUDIO;
+    text(e, "USB Serial Number", serial, sizeof serial);
+    for (int i = 0; serial[0] && i < nairpods; i++) {
+        AirPods *a = &airpods[i];
+        if (strcmp(a->serial, serial)) continue;
+        a->wired = true, d->airpods = i, d->battery = a->box, d->charging = a->box_up;
+        strlcpy(d->name, a->model, sizeof d->name);
+    }
+}
+
 static void add_usb(void) {
     io_iterator_t it;
     if (IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOUSBHostDevice"), &it)) return;
@@ -456,6 +474,11 @@ static void add_usb(void) {
         d->location = (uint32_t)number(e, "locationID", 0);
         // After the controller and the port on the Mac, each hub on the way adds a digit.
         for (uint32_t rest = d->location << 12; rest; rest <<= 4) d->depth++;
+        if (!strncmp(name, "AirPod", 6)) add_airpods_case(e, d);
+        if (!mobile) continue;
+        Phone p = phone_get(id, d->location, now_s());
+        if (p.model[0]) strlcpy(d->name, p.model, sizeof d->name);
+        d->mobile = true, d->battery = p.battery, d->charging = p.charging, d->minutes = p.minutes, d->locked = p.locked;
     }
     IOObjectRelease(it);
 }
@@ -567,6 +590,7 @@ void ports_sample(void) {
         if (thunderbolt(i)) add_device(i, ports[i].id + 1, DEVICE_THUNDERBOLT);
     }
     add_displays();
+    nairpods = airpods_get(airpods, now_s());
     add_usb();
     sample_storage();
     sample_adapters();
@@ -593,6 +617,21 @@ static void print_rate(const char *label, double bytes) {
     printf("%s %.*f %s/s", label, u && bytes < 10 ? 1 : 0, bytes, units[u]);
 }
 
+static void print_airpods(const AirPods *a) {
+    const struct { const char *name; int level; bool up; } part[] = {
+        {"left", a->left, a->left_up}, {"right", a->right, a->right_up}, {"case", a->box, a->box_up}, {"battery", a->whole, a->whole_up}};
+    printf("\n%s (%s)\n", a->model, a->connected ? a->wired ? "Bluetooth and cable" : "Bluetooth" : "cable");
+    bool any = false;
+    for (int i = 0; i < 4; i++) {
+        if (part[i].level < 0) continue;
+        printf("%s%s %d%%%s", any ? ", " : "  ", part[i].name, part[i].level, part[i].up ? " and charging" : "");
+        any = true;
+    }
+    if (!any) printf("  Open the lid near this Mac to see the battery");
+    if (a->minutes > 0) printf(", full in about %d:%02d h", a->minutes / 60, a->minutes % 60);
+    puts("");
+}
+
 void ports_report(void) {
     if (!nports) puts("macOS does not say what the ports of this Mac are doing.");
     for (int i = 0; i < nports; i++) {
@@ -610,13 +649,18 @@ void ports_report(void) {
         for (int j = 0; j < nport_devices; j++) {
             const PortDevice *d = &port_devices[j];
             if (d->port != i) continue;
-            printf("  %*s%s", 2 * d->depth, "", device_kind_name(d->kind));
-            if (d->name[0]) printf(": %s", d->name);
+            printf("  %*s%s", 2 * d->depth, "", d->mobile ? d->name : device_kind_name(d->kind));
+            if (d->name[0] && !d->mobile) printf(": %s", d->name);
             if (d->maker[0] && strncmp(d->name, d->maker, strlen(d->maker))) printf(" (%s)", d->maker);
+            if (d->battery >= 0) printf(", battery %d%%%s", d->battery, d->charging ? " and charging" : "");
+            if (d->minutes > 0) printf(", full in about %d:%02d h", d->minutes / 60, d->minutes % 60);
+            if (d->airpods >= 0) printf(", charging case");
+            if (d->locked) printf(", unlock it and tap Trust to see its battery");
             if (d->link >= 1e9) printf(", %.1f Gbps", d->link / 1e9);
             else if (d->link > 0) printf(", %.*f Mbps", d->link < 1e7 && d->link != 1e6 * (int)(d->link / 1e6) ? 1 : 0, d->link / 1e6);
             if (d->in >= 0) print_rate(", in", d->in), print_rate(", out", d->out);
             puts("");
         }
     }
+    for (int i = 0; i < nairpods; i++) if (airpods[i].connected || airpods[i].wired) print_airpods(&airpods[i]);
 }

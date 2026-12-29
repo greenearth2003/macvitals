@@ -74,6 +74,8 @@ enum Format {
     static func temp1(_ t: Double?) -> String { temp(t, decimals: 1, space: " ") }
     static func watts(_ w: Double?) -> String { w.map { fmt("%.1f W", $0) } ?? "–" }
     static func duration(_ minutes: Int) -> String { minutes >= 60 ? tr("%d h %d min", minutes / 60, minutes % 60) : tr("%d min", minutes) }
+    /// To five minutes, for what is only an estimate.
+    static func rough(_ minutes: Int) -> String { duration(max(5, (minutes + 2) / 5 * 5)) }
     static func month(_ d: Date) -> String {
         guard Language.isVietnamese else { return d.formatted(.dateTime.month(.abbreviated).year().locale(Language.locale)) }
         let c = Calendar(identifier: .gregorian).dateComponents([.month, .year], from: d)
@@ -94,7 +96,6 @@ struct Card<Content: View, Trailing: View>: View {
     let title: String
     @ViewBuilder var trailing: Trailing
     @ViewBuilder var content: Content
-    @State private var hovering = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -107,11 +108,19 @@ struct Card<Content: View, Trailing: View>: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.card, in: .rect(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.hairline))
-        .shadow(color: .black.opacity(hovering ? 0.10 : 0.04), radius: hovering ? 14 : 5, y: hovering ? 5 : 2)
-        .animation(.easeOut(duration: 0.2), value: hovering)
-        .onHover { hovering = $0 }
+        .modifier(CardSurface())
+    }
+}
+
+struct CardSurface: ViewModifier {
+    @State private var hovering = false
+    func body(content: Content) -> some View {
+        content
+            .background(Color.card, in: .rect(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.hairline))
+            .shadow(color: .black.opacity(hovering ? 0.10 : 0.04), radius: hovering ? 14 : 5, y: hovering ? 5 : 2)
+            .animation(.easeOut(duration: 0.2), value: hovering)
+            .onHover { hovering = $0 }
     }
 }
 

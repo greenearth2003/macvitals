@@ -10,10 +10,12 @@ final class Sampler: @unchecked Sendable {
 
     /// What to measure, and how often. Smaller views need less, so they cost less.
     struct Demand: Equatable { var what = S_CPU | S_TEMP_CPU, seconds = 5.0 }
+    private static let portsBit = S_PORTS.trailingZeroBitCount
     private var demand = Demand()                                   // only used on `queue`
-    private var deliver: ((Snapshot, Int, Battery?) -> Void)?
+    private var deliver: ((Snapshot, Int?, Battery?) -> Void)?
 
-    func start(supported: @escaping (Bool) -> Void, deliver: @escaping (Snapshot, Int, Battery?) -> Void) {
+    /// `deliver` gets what was measured this round, or nil for numbers that come between two rounds.
+    func start(supported: @escaping (Bool) -> Void, deliver: @escaping (Snapshot, Int?, Battery?) -> Void) {
         queue.async { [self] in
             let ok = vitals_open()
             DispatchQueue.main.async { supported(ok) }
@@ -57,6 +59,11 @@ final class Sampler: @unchecked Sendable {
             guard timer != nil else { return }
             // Rates and loads need two readings: take the first now and the second shortly after.
             if added != 0 { vitals_sample(Int32(added)) }
+            if added & S_PORTS != 0, nports > 0, measured[Self.portsBit] == 0, tick > 0 {       // the page opens for the first time: do not let it wait
+                tick += 1
+                let snapshot = read(), deliver = deliver
+                DispatchQueue.main.async { deliver?(snapshot, nil, nil) }
+            }
             schedule(in: added != 0 ? 0.4 : missing != 0 ? 0 : max(0, last + new.seconds - now))
         }
     }
@@ -117,7 +124,7 @@ final class Sampler: @unchecked Sendable {
                 SensorReading(id: i, name: String(cString: c.name), now: some(c.now), max: some(c.max), warn: c.warn, crit: c.crit, stale: c.stale)
             }
         }
-        if demand.what & S_PORTS != 0 || tick == 1 { s.ports = Self.readPorts() }     // everything was measured once at launch
+        if demand.what & S_PORTS != 0 { (s.ports, s.airpods) = (Self.readPorts(), Self.readAirPods()) }
         if demand.what & S_PROCS != 0 { s.processes = withUnsafeBytes(of: &procs) { raw in
             let list = raw.bindMemory(to: Proc.self)
             return (0..<Int(nprocs)).map {
@@ -127,10 +134,22 @@ final class Sampler: @unchecked Sendable {
         return s
     }
 
+    // C arrays arrive as tuples.
+    private static func text<T>(_ chars: T) -> String { withUnsafeBytes(of: chars) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) } }
+
+    private static func readAirPods() -> [AirPodsReading] {
+        withUnsafeBytes(of: &airpods) { raw in
+            raw.bindMemory(to: AirPods.self).prefix(Int(nairpods)).filter { $0.connected || $0.wired }.map { a in
+                let parts: [(AirPodsReading.Part.Kind, Int32, Bool)] = [(.left, a.left, a.left_up), (.right, a.right, a.right_up), (.box, a.box, a.box_up), (.whole, a.whole, a.whole_up)]
+                return AirPodsReading(id: text(a.name) + text(a.serial), model: text(a.model), bluetooth: a.connected, cable: a.wired,
+                                      parts: parts.filter { $0.1 >= 0 }.map { .init(id: $0.0, level: Int($0.1), charging: $0.2) },
+                                      minutesToFull: a.minutes < 0 ? nil : Int(a.minutes), age: a.seen > 0 ? Int((now_s() - a.seen) / 60) : nil)
+            }
+        }
+    }
+
     private static func readPorts() -> [PortReading] {
         func some(_ v: Double) -> Double? { v < 0 ? nil : v }
-        // C arrays arrive as tuples.
-        func text<T>(_ chars: T) -> String { withUnsafeBytes(of: chars) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) } }
         var found = withUnsafeBytes(of: &ports) { raw in
             raw.bindMemory(to: Port.self).prefix(Int(nports)).map { p in
                 PortReading(id: p.id, name: text(p.name), place: text(p.place), link: text(p.link),
@@ -143,7 +162,8 @@ final class Sampler: @unchecked Sendable {
         withUnsafeBytes(of: &port_devices) { raw in
             for d in raw.bindMemory(to: PortDevice.self).prefix(Int(nport_devices)) where found.indices.contains(Int(d.port)) {
                 found[Int(d.port)].devices.append(DeviceReading(id: d.id, kind: d.kind, name: text(d.name), maker: text(d.maker), depth: Int(d.depth), link: some(d.link),
-                                                                read: some(d.in), write: some(d.out), screen: d.kind == DEVICE_DISPLAY ? screen(model: d.product, serial: d.serial) : nil))
+                                                                read: some(d.in), write: some(d.out), screen: d.kind == DEVICE_DISPLAY ? screen(model: d.product, serial: d.serial) : nil,
+                                                                mobile: d.mobile, locked: d.locked, battery: d.battery < 0 ? nil : Int(d.battery), charging: d.charging, minutesToFull: d.minutes < 0 ? nil : Int(d.minutes), airpods: d.airpods >= 0))
             }
         }
         return found

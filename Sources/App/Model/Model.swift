@@ -143,14 +143,14 @@ final class Model: ObservableObject {
         return demo ? 2 : saved >= 1 ? saved : 2
     }
 
-    private func receive(_ snapshot: Snapshot, _ sampled: Int, _ battery: Battery?) {
+    private func receive(_ snapshot: Snapshot, _ sampled: Int?, _ battery: Battery?) {
         if let battery { self.battery = battery }
         guard snapshot.tick > latest.tick else { return }
         let before = latest
         latest = snapshot
         // Pages open with what was last known instead of nothing.
-        latest.ports = snapshot.ports ?? before.ports
-        if sampled & S_PROCS == 0 { latest.processes = before.processes }
+        if snapshot.ports == nil { (latest.ports, latest.airpods) = (before.ports, before.airpods) }
+        if (sampled ?? 0) & S_PROCS == 0 { latest.processes = before.processes }
         if Self.demo {
             let names = ["Xcode", "Safari", "WindowServer", "Music", "kernel_task", "Mail", "Photos", "Finder", "Spotlight", "Terminal", "Notes", "Maps"]
             latest.processes = snapshot.processes.prefix(names.count).enumerated().map {
@@ -162,7 +162,7 @@ final class Model: ObservableObject {
                 latest.ports![i].devices = latest.ports![i].devices.map { DeviceReading(id: $0.id, kind: $0.kind, name: "", maker: "", depth: $0.depth, link: $0.link, read: $0.read, write: $0.write, screen: $0.screen) }
             }
         }
-        latestHistory.append(latest, sampled: sampled)
+        if let sampled { latestHistory.append(latest, sampled: sampled) }
         // Redrawing the menu bar costs more than measuring, so it keeps to a slow pulse.
         if Date().timeIntervalSince(titleChanged) >= 4.5 { updateMenuTitle() }
         if !Self.demo {

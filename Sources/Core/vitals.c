@@ -4,7 +4,7 @@
 //   GPU power, CPU frequency    IOReport (private library, weakly linked)
 //   CPU / memory / network      Mach and sysctl
 //   GPU load, disk, battery     IORegistry
-//   processes                   /bin/ps (setuid root, so it sees every process)
+//   processes                   libproc for those of this user, /bin/ps (setuid root) for the others
 
 #include "vitals.h"
 
@@ -15,9 +15,13 @@
 #include <IOKit/IOKitLib.h>
 #include <IOKit/ps/IOPSKeys.h>
 #include <IOKit/ps/IOPowerSources.h>
+#include <errno.h>
+#include <libproc.h>
 #include <mach/mach.h>
+#include <mach/mach_time.h>
 #include <math.h>
 #include <net/if.h>
+#include <net/if_dl.h>
 #include <net/route.h>
 #include <notify.h>
 #include <stdio.h>
@@ -169,15 +173,39 @@ static void load_freq_table(io_service_t pmgr, CFStringRef key, uint32_t out[32]
     CFRelease(data);
 }
 
+typedef enum { CHANNEL_NONE, CHANNEL_GPU, CHANNEL_ECPU, CHANNEL_PCPU } Channel;
+
+// Cores are called ECPU0, PACC0_PCPU0 or DIE_1_PCPU1_CPU0, depending on the chip. The middle tier of newer chips (MCPU)
+// is left out: which frequency table it uses is not known for all of them.
+static Channel channel_kind(const char *name, bool energy) {
+    if (energy) return strcmp(name, "GPU Energy") ? CHANNEL_NONE : CHANNEL_GPU;
+    return strstr(name, "PCPU") ? CHANNEL_PCPU : strstr(name, "ECPU") ? CHANNEL_ECPU : CHANNEL_NONE;
+}
+
+static void keep_channels(CFDictionaryRef group, bool energy, CFMutableArrayRef kept) {
+    CFArrayRef list = CFDictionaryGetValue(group, CFSTR("IOReportChannels"));
+    for (CFIndex i = 0; list && i < CFArrayGetCount(list); i++) {
+        CFDictionaryRef ch = CFArrayGetValueAtIndex(list, i);
+        char name[64];
+        cstr(IOReportChannelGetChannelName(ch), name, sizeof name);
+        if (channel_kind(name, energy)) CFArrayAppendValue(kept, ch);
+    }
+}
+
 static void report_open(void) {
     if (!IOReportCopyChannelsInGroup || !IOReportCreateSubscription) return;
     CFDictionaryRef energy = IOReportCopyChannelsInGroup(CFSTR("Energy Model"), NULL, 0, 0, 0);
     CFDictionaryRef cores = IOReportCopyChannelsInGroup(CFSTR("CPU Stats"), CFSTR("CPU Core Performance States"), 0, 0, 0);
     if (energy && cores) {
-        IOReportMergeChannels(energy, cores, NULL);
+        // Every sample copies all channels of the subscription, and the energy group alone has more than a hundred.
+        CFMutableArrayRef kept = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+        keep_channels(energy, true, kept);
+        keep_channels(cores, false, kept);
         CFMutableDictionaryRef wanted = CFDictionaryCreateMutableCopy(NULL, 0, energy);
-        report = IOReportCreateSubscription(NULL, wanted, &report_channels, 0, NULL);
+        CFDictionarySetValue(wanted, CFSTR("IOReportChannels"), kept);
+        if (CFArrayGetCount(kept)) report = IOReportCreateSubscription(NULL, wanted, &report_channels, 0, NULL);
         CFRelease(wanted);
+        CFRelease(kept);
     }
     if (energy) CFRelease(energy);
     if (cores) CFRelease(cores);
@@ -191,6 +219,32 @@ static void report_open(void) {
         load_freq_table(e, CFSTR("voltage-states5-sram"), freq_p);
     }
     IOObjectRelease(it);
+}
+
+// What a channel means does not change, and working it out takes longer than reading it.
+typedef struct { char name[64]; Channel kind; double scale; int states; uint32_t khz[64]; } KnownChannel;
+
+static const KnownChannel *know_channel(CFDictionaryRef ch, CFIndex i) {
+    static KnownChannel known[MAX_CORES + 1], spare;
+    KnownChannel *k = i <= MAX_CORES ? &known[i] : &spare;
+    char name[64], text[32];
+    cstr(IOReportChannelGetChannelName(ch), name, sizeof name);
+    if (name[0] && !strcmp(k->name, name)) return k;
+    *k = (KnownChannel){.kind = channel_kind(name, strstr(name, "Energy") != NULL)};
+    strlcpy(k->name, name, sizeof k->name);
+    if (k->kind == CHANNEL_GPU) {
+        cstr(IOReportChannelGetUnitLabel(ch), text, sizeof text);
+        k->scale = text[0] == 'n' ? 1e-9 : text[0] == 'u' ? 1e-6 : 1e-3;
+        return k;
+    }
+    const uint32_t *table = k->kind == CHANNEL_PCPU ? freq_p : freq_e;
+    int states = k->kind ? IOReportStateGetCount(ch) : 0;
+    for (k->states = 0; k->states < states && k->states < 64; k->states++) {
+        int v;
+        cstr(IOReportStateGetNameForIndex(ch, k->states), text, sizeof text);
+        if (sscanf(text, "V%d", &v) == 1 && v >= 0 && v < 32) k->khz[k->states] = table[v];
+    }
+    return k;
 }
 
 static void sample_report(void) {
@@ -209,28 +263,14 @@ static void sample_report(void) {
     CFArrayRef list = CFDictionaryGetValue(delta, CFSTR("IOReportChannels"));
     for (CFIndex i = 0; list && i < CFArrayGetCount(list); i++) {
         CFDictionaryRef ch = CFArrayGetValueAtIndex(list, i);
-        char name[64], group[32], unit[16], state[32];
-        cstr(IOReportChannelGetChannelName(ch), name, sizeof name);
-        if (!strcmp(name, "GPU Energy")) {
-            cstr(IOReportChannelGetUnitLabel(ch), unit, sizeof unit);
-            double scale = unit[0] == 'n' ? 1e-9 : unit[0] == 'u' ? 1e-6 : 1e-3;
-            vitals.gpu_w = IOReportSimpleGetIntegerValue(ch, 0) * scale / dt;
-            continue;
-        }
-        // ECPU0, PACC0_PCPU0 or DIE_1_PCPU1_CPU0, depending on the chip. The middle tier of newer chips
-        // (MCPU) is left out: which frequency table it uses is not known for all of them.
-        cstr(IOReportChannelGetGroup(ch), group, sizeof group);
-        int p = strstr(name, "PCPU") != NULL;
-        if (strcmp(group, "CPU Stats") || (!p && !strstr(name, "ECPU"))) continue;
-        const uint32_t *table = p ? freq_p : freq_e;
-        int states = IOReportStateGetCount(ch);
-        for (int j = 0; j < states && states < 64; j++) {
-            int v;
-            cstr(IOReportStateGetNameForIndex(ch, j), state, sizeof state);
-            if (sscanf(state, "V%d", &v) != 1 || v < 0 || v >= 32 || !table[v]) continue;
+        const KnownChannel *known = know_channel(ch, i);
+        if (known->kind == CHANNEL_GPU) vitals.gpu_w = IOReportSimpleGetIntegerValue(ch, 0) * known->scale / dt;
+        int p = known->kind == CHANNEL_PCPU;
+        for (int j = 0; j < known->states; j++) {
+            if (!known->khz[j]) continue;
             double r = IOReportStateGetResidency(ch, j);
             active[p] += r;
-            weighted[p] += r * table[v];
+            weighted[p] += r * known->khz[j];
         }
     }
     if (active[0] > 0) vitals.ghz_e = weighted[0] / active[0] / 1e6;
@@ -299,37 +339,53 @@ static double rate(double cur, double *prev, double dt) {
     return r;
 }
 
-static void sample_net(void) {
-    static double prev_in, prev_out, last;
-    double dt = since(&last);
-    int mib[] = {CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST2, 0};
-    size_t len = 0;
-    if (sysctl(mib, 6, NULL, &len, NULL, 0)) return;
-    len += 4096;  // interfaces may appear between the two calls
-    char *buf = malloc(len);
-    if (!buf) return;
-    if (!sysctl(mib, 6, buf, &len, NULL, 0)) {
-        double in = 0, out = 0;
-        for (char *p = buf; p < buf + len; p += ((struct if_msghdr *)p)->ifm_msglen) {
-            struct if_msghdr2 *m = (struct if_msghdr2 *)p;
-            if (!((struct if_msghdr *)p)->ifm_msglen) break;
-            char name[IF_NAMESIZE];
-            // en* only: VPN tunnels and bridges would count the same bytes twice.
-            if (m->ifm_type != RTM_IFINFO2 || !if_indextoname(m->ifm_index, name) || strncmp(name, "en", 2)) continue;
-            in += m->ifm_data.ifi_ibytes;
-            out += m->ifm_data.ifi_obytes;
-        }
-        vitals.net_in = rate(in, &prev_in, dt);
-        vitals.net_out = rate(out, &prev_out, dt);
-    }
-    free(buf);
+// The name comes along with the counters. Asking for it with if_indextoname lists every interface again, each time.
+static bool is_ethernet_or_wifi(const struct if_msghdr2 *m) {
+    const struct sockaddr_dl *dl = (const struct sockaddr_dl *)(m + 1);
+    // en* only: VPN tunnels and bridges would count the same bytes twice.
+    return m->ifm_type == RTM_IFINFO2 && m->ifm_addrs & RTA_IFP && dl->sdl_family == AF_LINK && dl->sdl_nlen > 2 && !strncmp(dl->sdl_data, "en", 2);
 }
 
-bool dict_num(CFDictionaryRef d, CFStringRef key, int64_t *out) {
-    CFTypeRef v = d && CFGetTypeID(d) == CFDictionaryGetTypeID() ? CFDictionaryGetValue(d, key) : NULL;
+static void sample_net(void) {
+    static double prev_in, prev_out, last;
+    static char *buf;
+    static size_t room;
+    double dt = since(&last);
+    int mib[] = {CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST2, 0};
+    size_t len = room;
+    if (!buf || sysctl(mib, 6, buf, &len, NULL, 0)) {  // the first time, or there are more interfaces than before
+        if (sysctl(mib, 6, NULL, &len, NULL, 0)) return;
+        free(buf);
+        room = len += 4096;  // more may appear between the two calls
+        buf = malloc(room);
+        if (!buf || sysctl(mib, 6, buf, &len, NULL, 0)) return;
+    }
+    double in = 0, out = 0;
+    for (char *p = buf; p < buf + len && ((struct if_msghdr *)p)->ifm_msglen; p += ((struct if_msghdr *)p)->ifm_msglen) {
+        struct if_msghdr2 *m = (struct if_msghdr2 *)p;
+        if (!is_ethernet_or_wifi(m)) continue;
+        in += m->ifm_data.ifi_ibytes;
+        out += m->ifm_data.ifi_obytes;
+    }
+    vitals.net_in = rate(in, &prev_in, dt);
+    vitals.net_out = rate(out, &prev_out, dt);
+}
+
+static bool to_num(CFTypeRef v, int64_t *out) {
     if (!v) return false;
     if (CFGetTypeID(v) == CFBooleanGetTypeID()) return *out = CFBooleanGetValue(v), true;
     return CFGetTypeID(v) == CFNumberGetTypeID() && CFNumberGetValue(v, kCFNumberSInt64Type, out);
+}
+
+bool dict_num(CFDictionaryRef d, CFStringRef key, int64_t *out) {
+    return d && CFGetTypeID(d) == CFDictionaryGetTypeID() && to_num(CFDictionaryGetValue(d, key), out);
+}
+
+static bool registry_num(io_registry_entry_t e, CFStringRef key, int64_t *out) {
+    CFTypeRef v = IORegistryEntryCreateCFProperty(e, key, NULL, 0);
+    bool ok = to_num(v, out);
+    if (v) CFRelease(v);
+    return ok;
 }
 
 static void sample_disk(void) {
@@ -374,20 +430,18 @@ static void sample_battery(void) {
     vitals.batt_w = 0, vitals.adapter_w = NONE, vitals.power = POWER_DIRECT;
     io_service_t e = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"));
     if (!e) return;
-    CFMutableDictionaryRef d = NULL;
-    if (!IORegistryEntryCreateCFProperties(e, &d, NULL, 0) && d) {
-        int64_t v;
-        if (dict_num(d, CFSTR("CurrentCapacity"), &v)) vitals.batt_pct = (int)v;
-        vitals.batt_ac = dict_num(d, CFSTR("ExternalConnected"), &v) && v;
-        vitals.batt_charging = dict_num(d, CFSTR("IsCharging"), &v) && v;
-        int64_t ma, mv;
-        if (dict_num(d, CFSTR("Amperage"), &ma) && dict_num(d, CFSTR("Voltage"), &mv)) vitals.batt_w = ma * mv / 1e6;
-        if (vitals.batt_ac && dict_num(CFDictionaryGetValue(d, CFSTR("PowerTelemetryData")), CFSTR("SystemPowerIn"), &v) && v > 0) vitals.adapter_w = v / 1e3;
-        // Plugged in does not mean running on the charger alone: a heavy load can draw on both.
-        vitals.power = !vitals.batt_ac ? POWER_BATTERY : vitals.batt_w < -0.5 ? POWER_BOTH
-                     : vitals.batt_charging || vitals.batt_w > 0.5 ? POWER_CHARGING : POWER_DIRECT;
-        CFRelease(d);
-    }
+    // One by one: the whole entry has many times more, and takes several times as long.
+    int64_t v, ma, mv;
+    if (registry_num(e, CFSTR("CurrentCapacity"), &v)) vitals.batt_pct = (int)v;
+    vitals.batt_ac = registry_num(e, CFSTR("ExternalConnected"), &v) && v;
+    vitals.batt_charging = registry_num(e, CFSTR("IsCharging"), &v) && v;
+    if (registry_num(e, CFSTR("Amperage"), &ma) && registry_num(e, CFSTR("Voltage"), &mv)) vitals.batt_w = ma * mv / 1e6;
+    CFTypeRef telemetry = vitals.batt_ac ? IORegistryEntryCreateCFProperty(e, CFSTR("PowerTelemetryData"), NULL, 0) : NULL;
+    if (dict_num(telemetry, CFSTR("SystemPowerIn"), &v) && v > 0) vitals.adapter_w = v / 1e3;
+    if (telemetry) CFRelease(telemetry);
+    // Plugged in does not mean running on the charger alone: a heavy load can draw on both.
+    vitals.power = !vitals.batt_ac ? POWER_BATTERY : vitals.batt_w < -0.5 ? POWER_BOTH
+                 : vitals.batt_charging || vitals.batt_w > 0.5 ? POWER_CHARGING : POWER_DIRECT;
     IOObjectRelease(e);
 
     // The registry's own TimeRemaining is unsmoothed; this is the estimate pmset and the menu bar show.
@@ -417,42 +471,115 @@ void vitals_sort(bool by_memory) {
     qsort(procs, nprocs, sizeof *procs, sort_mem ? by_mem : by_cpu);
 }
 
-static void sample_procs(void) {
-    static Proc prev[MAX_PROCS];
-    static int nprev;
-    static double last;
+typedef struct { Proc list[MAX_PROCS]; int n; double at; } ProcTable;  // sorted by process id
+
+static const Proc *find_proc(const ProcTable *t, int pid) {
+    Proc key = {.pid = pid};
+    return t->n ? bsearch(&key, t->list, (size_t)t->n, sizeof key, by_pid) : NULL;
+}
+
+static void keep_procs(ProcTable *t, double now) {
+    memcpy(t->list, procs, (size_t)nprocs * sizeof *procs);
+    t->n = nprocs, t->at = now;
+}
+
+#define GAP 30  // seconds after which the difference to an earlier reading no longer says what goes on now
+
+// Every process, from ps. Returns whether the loads are those since the last time: without one, ps only has a decaying average.
+static bool read_ps(ProcTable *all) {
     // Fixed locale: a decimal comma would break the parsing, and the C locale would escape names.
     FILE *f = popen("LC_ALL= LC_CTYPE=en_US.UTF-8 LC_NUMERIC=C /bin/ps -Axco pid=,rss=,pcpu=,time=,comm=", "r");
-    if (!f) return;
-    double t = now_s(), dt = t - last;
+    if (!f) return false;
+    double now = now_s(), dt = now - all->at;
     nprocs = 0;
     char line[1024];
     while (nprocs < MAX_PROCS && fgets(line, sizeof line, f)) {
         Proc *p = &procs[nprocs];
-        char *tm = NULL, *name = NULL;
+        *p = (Proc){0};
         int a = 0, b = 0, c = 0;
         if (sscanf(line, "%d %ld %f %n%*s%n %n", &p->pid, &p->rss_kb, &p->cpu, &a, &b, &c) < 3 || !c) continue;
         line[b] = 0;
-        tm = line + a;
-        name = line + c;
+        char *name = line + c;
         name[strcspn(name, "\n")] = 0;
         // time is [H:]MM:SS.cc
-        double sec = 0;
-        for (char *s = tm; s; s = strchr(s, ':') ? strchr(s, ':') + 1 : NULL) sec = sec * 60 + strtod(s, NULL);
-        p->centisec = (long)(sec * 100 + 0.5);
+        for (char *s = line + a; s; s = strchr(s, ':') ? strchr(s, ':') + 1 : NULL) p->seconds = p->seconds * 60 + strtod(s, NULL);
         strlcpy(p->name, name, sizeof p->name);
         nprocs++;
     }
     pclose(f);
-    // ps reports a decaying average; the CPU-time delta is the actual load over the interval.
-    qsort(procs, nprocs, sizeof *procs, by_pid);
-    for (int i = 0; i < nprocs; i++) {
-        Proc *o = nprev ? bsearch(&procs[i], prev, nprev, sizeof *prev, by_pid) : NULL;
-        if (o && dt > 0 && dt < 30 && procs[i].centisec >= o->centisec) procs[i].cpu = (procs[i].centisec - o->centisec) / dt;
+    qsort(procs, (size_t)nprocs, sizeof *procs, by_pid);
+    for (int i = 0; dt < GAP && i < nprocs; i++) {
+        const Proc *before = find_proc(all, procs[i].pid);
+        if (before && procs[i].seconds >= before->seconds) procs[i].cpu = (float)((procs[i].seconds - before->seconds) / dt * 100);
     }
-    memcpy(prev, procs, nprocs * sizeof *procs);
-    nprev = nprocs;
-    last = t;
+    keep_procs(all, now);
+    return dt < GAP;
+}
+
+// The name that ps gives: the first argument without its path. A program can choose it, so "node" may call itself "npm".
+static void read_proc_name(int pid, char *out, size_t size) {
+    static char *buf;
+    static int room;
+    size_t len = sizeof room;
+    if (!buf && !sysctlbyname("kern.argmax", &room, &len, NULL, 0)) buf = malloc((size_t)room + 1);
+    int mib[] = {CTL_KERN, KERN_PROCARGS2, pid};
+    len = (size_t)room;
+    out[0] = 0;
+    if (buf && !sysctl(mib, 3, buf, &len, NULL, 0) && len > sizeof(int)) {
+        buf[len] = 0;
+        const char *p = buf + sizeof(int), *end = buf + len;  // the number of arguments, the path, zeros, the arguments
+        p += strlen(p);
+        while (p < end && !*p) p++;
+        const char *slash = p < end ? strrchr(p, '/') : NULL;
+        if (p < end) strlcpy(out, slash && slash[1] ? slash + 1 : p, size);
+    }
+    if (!out[0]) proc_name(pid, out, (uint32_t)size);
+}
+
+// The processes of this user, straight from the kernel. That takes a thirtieth of what ps needs, but is refused for others.
+static void read_own_procs(ProcTable *own, const ProcTable *all, bool renamed) {
+    static pid_t pids[MAX_PROCS];
+    static mach_timebase_info_data_t base;
+    static uint64_t looked;
+    if (!base.denom) mach_timebase_info(&base);
+    double now = now_s(), dt = now - own->at;
+    uint64_t ticks = mach_absolute_time();
+    int count = proc_listallpids(pids, sizeof pids);
+    nprocs = 0;
+    for (int i = 0; i < count && i < MAX_PROCS; i++) {
+        struct rusage_info_v2 r;
+        if (proc_pid_rusage(pids[i], RUSAGE_INFO_V2, (rusage_info_t *)&r)) continue;
+        Proc *p = &procs[nprocs++];
+        *p = (Proc){.pid = pids[i], .rss_kb = (long)(r.ri_resident_size / 1024), .start = r.ri_proc_start_abstime,
+                    .seconds = (double)(r.ri_user_time + r.ri_system_time) * base.numer / base.denom / 1e9};
+        memcpy(&p->image, r.ri_uuid, sizeof p->image);
+        const Proc *before = find_proc(own, p->pid), *listed = find_proc(all, p->pid);
+        if (before && before->start != p->start) before = NULL;
+        if (dt < GAP && before) p->cpu = (float)(fmax(p->seconds - before->seconds, 0) / dt * 100);
+        else if (dt < GAP && p->start > looked) p->cpu = (float)(p->seconds / dt * 100);  // new since the last time
+        else if (listed) p->cpu = listed->cpu;
+        if (renamed && listed) strlcpy(p->name, listed->name, sizeof p->name);
+        else if (before && before->image == p->image) strlcpy(p->name, before->name, sizeof p->name);
+        else read_proc_name(p->pid, p->name, sizeof p->name);
+    }
+    qsort(procs, (size_t)nprocs, sizeof *procs, by_pid);
+    keep_procs(own, now);
+    looked = ticks;
+}
+
+static void sample_procs(void) {
+    enum { OTHERS_EVERY = 10 };
+    static ProcTable all, own;
+    static bool settled;
+    bool ask = !settled || now_s() - all.at > OTHERS_EVERY - 1;  // the rounds do not come at exact times
+    if (ask) settled = read_ps(&all);
+    read_own_procs(&own, &all, ask);
+    for (int i = 0; i < all.n && nprocs < MAX_PROCS; i++) {
+        struct rusage_info_v2 r;
+        if (find_proc(&own, all.list[i].pid)) continue;
+        if (proc_pid_rusage(all.list[i].pid, RUSAGE_INFO_V2, (rusage_info_t *)&r) && errno == ESRCH) continue;  // it has ended
+        procs[nprocs++] = all.list[i];
+    }
     vitals_sort(sort_mem);
 }
 
@@ -571,6 +698,6 @@ bool vitals_open(void) {
     choose_sensor_keys();
     smc_open();
     report_open();
-    vitals_sample(S_ALL);  // baseline for everything measured as a rate
+    vitals_sample(S_ALL & ~(S_PROCS | S_PORTS));  // rates need an earlier reading; these two take long, and not everyone asks for them
     return true;
 }
