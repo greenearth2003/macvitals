@@ -25,7 +25,7 @@
 
 /* Overview */
 "Measuring…" = "Đang đo…";
-"Everything looks normal" = "Mọi thứ đều bình thường";
+"Everything looks good" = "Mọi thứ đều tốt";
 "%@ is too hot" = "%@ đang quá nóng";
 "%@ is getting hot" = "%@ đang nóng lên";
 "Slowed down a little to stay cool" = "Đang giảm tốc nhẹ để hạ nhiệt";

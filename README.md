@@ -11,7 +11,7 @@ Temperature, CPU, GPU, memory, network, storage, power and USB-C ports for Apple
 
 ## Highlights
 
-- **Says it in one sentence.** The overview opens with "Everything looks normal", or names what needs attention. Color works the same way: blue is data, and yellow or red asks for attention.
+- **Says it in one sentence.** The overview opens with "Everything looks good", or names what needs attention. Color works the same way: blue is data, and yellow or red asks for attention.
 - **Light on your Mac.** About 0.5% of one CPU core in the menu bar, about 1.5% with the full window open, roughly 45 to 75 MB of memory and an app of 1.5 MB.
 - **Uses only what it shows.** Each view measures just the numbers on screen. Close the window or shrink it, and MacVitals does less work by itself. [How that works](#light-on-your-mac)
 - **Sees what is plugged in.** A drawing of your own MacBook with every port in its real place. Click one to see which device it holds, how many watts go in or out, and how fast it reads and writes. An iPhone, iPad or AirPods also show their model, battery and roughly when they will be full.
@@ -183,7 +183,7 @@ MacVitals theo dõi nhiệt độ (°C hoặc °F), CPU, GPU, RAM, mạng, bộ 
 
 ### Điểm nổi bật
 
-- **Nói gọn trong một câu.** Mở app là thấy ngay "Mọi thứ đều bình thường", hoặc biết cái gì đang cần để ý. Màu xanh là số liệu, vàng và đỏ chỉ để cảnh báo.
+- **Nói gọn trong một câu.** Mở app là thấy ngay "Mọi thứ đều tốt", hoặc biết cái gì đang cần để ý. Màu xanh là số liệu, vàng và đỏ chỉ để cảnh báo.
 - **Rất nhẹ máy.** Chỉ tốn khoảng 0,5% một nhân CPU khi nằm trên thanh menu, 1,5% khi mở cửa sổ chính, khoảng 45 đến 75 MB RAM, app chỉ nặng 1,5 MB.
 - **Hiện gì đo nấy.** Mỗi chế độ chỉ đo những số đang hiển thị. Đóng hoặc thu nhỏ cửa sổ là app tự giảm việc, không chiếm tài nguyên vô ích.
 - **Tự trả lại RAM.** Trang nào một phút không mở tới thì app trả lại bộ nhớ của trang đó, và trả ngay khi macOS báo thiếu RAM.

@@ -65,7 +65,7 @@ extension Condition {
         case .storageFull: tr("Storage is almost full")
         case .batteryLow: tr("The battery is almost empty")
         case .gettingHot(let part): tr("%@ is getting hot", part.name)
-        case .fine: tr("Everything looks normal")
+        case .fine: tr("Everything looks good")
         }
     }
 }
