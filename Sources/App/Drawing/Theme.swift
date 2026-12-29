@@ -172,6 +172,28 @@ struct Card<Content: View, Trailing: View>: View {
     }
 }
 
+/// Says that something can be clicked: it gets darker (in the dark look, lighter) under the pointer.
+private struct Hover<S: Shape>: ViewModifier {
+    let shape: S, on: Bool, strength: Double
+    @State private var over = false
+    @Environment(\.isEnabled) private var enabled
+    func body(content: Content) -> some View {
+        content
+            .contentShape(shape)
+            .overlay { shape.fill(Color.ink.opacity(strength)).opacity(over && on && enabled ? 1 : 0).animation(.easeOut(duration: 0.12), value: over).allowsHitTesting(false) }
+            .onHover { over = $0 }
+            .onChange(of: enabled) { over = false }     // a click may have led to another page
+    }
+}
+extension View {
+    /// For the label of a button that has no look of its own. The whole shape can be clicked.
+    func hover(_ shape: some Shape, on: Bool = true, strength: Double = 0.08) -> some View { modifier(Hover(shape: shape, on: on, strength: strength)) }
+    /// The same around a few words or an icon, without taking more room than they do.
+    func hoverWords() -> some View {
+        padding(.horizontal, 7).padding(.vertical, 4).hover(.rect(cornerRadius: 7, style: .continuous)).padding(.horizontal, -7).padding(.vertical, -4)
+    }
+}
+
 struct CardSurface: ViewModifier {
     @State private var hovering = false
     func body(content: Content) -> some View {

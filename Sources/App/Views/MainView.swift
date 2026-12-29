@@ -46,13 +46,13 @@ struct MainView: View {
                 SectionPicker(icons: false)
             }
             .layoutPriority(1)
-            HStack(spacing: 14) {
+            HStack(spacing: 2) {
                 if warn, alerts.blocked {
-                    Button { HeatAlerts.openSystemSettings() } label: { Image(systemName: "bell.slash").foregroundStyle(Color.critical) }
+                    Button { HeatAlerts.openSystemSettings() } label: { Image(systemName: "bell.slash").foregroundStyle(Color.critical).modifier(HeaderIcon()) }
                         .help(tr("macOS blocks heat alerts from MacVitals. Click, then allow notifications."))
                         .accessibilityLabel(tr("Heat alerts are blocked. Open System Settings"))
                 }
-                Button { floating.toggle() } label: { Image(systemName: floating.shown ? "pip.fill" : "pip") }
+                Button { floating.toggle() } label: { Image(systemName: floating.shown ? "pip.fill" : "pip").modifier(HeaderIcon()) }
                     .help(floating.shown ? tr("Hide the floating window (⇧⌘F)") : tr("Keep the key numbers in a small window above other apps (⇧⌘F)"))
                     .accessibilityLabel(tr("Floating window")).guide(.floating)
                 Button {
@@ -61,23 +61,27 @@ struct MainView: View {
                 } label: {
                     Text(verbatim: Language.other.badge).font(.system(size: 11.5, weight: .bold, design: .rounded))
                         .frame(width: 26, height: 18)
-                        .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(lineWidth: 1.5))
+                        .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(lineWidth: 1.5)).modifier(HeaderIcon())
                 }
                 .help(Language.other.invitation).accessibilityLabel(Language.other.invitation)
                 Button {
                     look = scheme == .dark ? .light : .dark
                     look.apply()
-                } label: { Image(systemName: scheme == .dark ? "sun.max" : "moon") }
+                } label: { Image(systemName: scheme == .dark ? "sun.max" : "moon").modifier(HeaderIcon()) }
                     .help(scheme == .dark ? tr("Switch to light. Settings can follow macOS again.") : tr("Switch to dark. Settings can follow macOS again."))
                     .accessibilityLabel(scheme == .dark ? tr("Switch to light") : tr("Switch to dark"))
-                SettingsLink { Image(systemName: "gearshape") }.help(tr("Settings")).accessibilityLabel(tr("Settings")).guide(.settings)
+                SettingsLink { Image(systemName: "gearshape").modifier(HeaderIcon()) }.help(tr("Settings")).accessibilityLabel(tr("Settings")).guide(.settings)
             }
-            .font(.system(size: 16)).buttonStyle(.borderless)
+            .font(.system(size: 16)).buttonStyle(.borderless).padding(.trailing, -8)     // the last icon ends where the cards do
             .frame(minWidth: 184, maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, 20).padding(.top, 9).padding(.bottom, 11)
         .ignoresSafeArea(edges: .top)
     }
+}
+
+private struct HeaderIcon: ViewModifier {
+    func body(content: Content) -> some View { content.frame(width: 34, height: 28).hover(.rect(cornerRadius: 8, style: .continuous)) }
 }
 
 private struct Uptime: View {
@@ -95,20 +99,24 @@ private struct Page: View {
 
     var body: some View {
         ScrollViewReader { scroll in
-            ScrollView { Content(section: section).id(section).padding(.horizontal, 20).padding(.bottom, 20).padding(.top, 4) }
-                .onChange(of: shown ? guide.step : nil) { _, step in
-                    // What the guide points at has to be in sight.
-                    switch (step, section) {
-                    case (.battery, .battery): DispatchQueue.main.async { scroll.scrollTo(GuideTarget.forecast, anchor: .center) }
-                    case (.heat, .overview): DispatchQueue.main.async { scroll.scrollTo(GuideTarget.heat, anchor: .bottom) }
-                    case (.ports, .ports): DispatchQueue.main.async { scroll.scrollTo(section, anchor: .top) }
-                    default: break
-                    }
+            Group {
+                if section == .processes { content } else { ScrollView { content } }    // the list of processes scrolls by itself
+            }
+            .onChange(of: shown ? guide.step : nil) { _, step in
+                // What the guide points at has to be in sight.
+                switch (step, section) {
+                case (.battery, .battery): DispatchQueue.main.async { scroll.scrollTo(GuideTarget.forecast, anchor: .center) }
+                case (.heat, .overview): DispatchQueue.main.async { scroll.scrollTo(GuideTarget.heat, anchor: .bottom) }
+                case (.ports, .ports): DispatchQueue.main.async { scroll.scrollTo(section, anchor: .top) }
+                default: break
                 }
+            }
         }
         .opacity(shown ? 1 : 0)
         .disabled(!shown).allowsHitTesting(shown).accessibilityHidden(!shown)     // disabled: nor reached with the keyboard
     }
+
+    private var content: some View { Content(section: section).id(section).padding(.horizontal, 20).padding(.bottom, 20).padding(.top, 4) }
 
     /// Apart from the page, so that showing and hiding does not rebuild it.
     private struct Content: View {
@@ -151,7 +159,7 @@ private struct SectionPicker: View {
                         .foregroundStyle(chosen ? Color.ink : .ink2)
                         .lineLimit(1).fixedSize()
                         .padding(.horizontal, 12).padding(.vertical, 7)
-                        .contentShape(.capsule)
+                        .hover(.capsule, on: !chosen)
                 }
                 .buttonStyle(.plain)
                 .onHover { inside in if inside { pages.prepare(section) } else if pages.next == section { pages.prepare(nil) } }

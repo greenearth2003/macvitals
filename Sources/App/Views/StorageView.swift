@@ -21,7 +21,7 @@ struct StorageView: View {
     private var space: some View {
         let used = s.storage.map { [(tr("Your data and apps"), Color.blue1, $0.files), ("macOS", .aqua3, $0.system), (tr("Swap for memory"), .aqua3.opacity(0.45), $0.swap)] } ?? []
         return Card(title: tr("Space"), trailing: {
-            Button(tr("Manage in System Settings…")) { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.settings.Storage")!) }
+            Button { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.settings.Storage")!) } label: { Text(tr("Manage in System Settings…")).hoverWords() }
                 .buttonStyle(.plain).foregroundStyle(Color.blue1).help(tr("macOS shows there what takes up space and how to make room"))
         }) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {

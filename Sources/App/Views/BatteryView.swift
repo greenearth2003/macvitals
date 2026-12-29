@@ -81,7 +81,7 @@ struct BatteryView: View {
                             Text(Format.day(b.since)).fontWeight(.semibold).monospacedDigit().foregroundStyle(Color.ink)
                             Image(systemName: "calendar").font(.system(size: 11)).foregroundStyle(Color.blue1)
                         }
-                        .contentShape(.rect)
+                        .hoverWords()
                     }
                     .buttonStyle(.plain)
                 }

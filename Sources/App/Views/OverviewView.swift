@@ -107,7 +107,7 @@ struct OverviewView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(Color.card, in: .rect(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(on ? Color.blue1 : .hairline, lineWidth: on ? 2 : 1))
-            .contentShape(.rect(cornerRadius: 14, style: .continuous))
+            .hover(.rect(cornerRadius: 14, style: .continuous), on: !on, strength: 0.05)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine).accessibilityAddTraits(on ? .isSelected : [])
@@ -142,7 +142,7 @@ struct OverviewView: View {
     @ViewBuilder private func link(_ page: Pages.Section?) -> some View {
         if let page {
             Button { pages.open(page) } label: {
-                HStack(spacing: 3) { Text(tr("Open %@", page.title)); Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)) }.contentShape(.rect)
+                HStack(spacing: 3) { Text(tr("Open %@", page.title)); Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)) }.hoverWords()
             }
             .buttonStyle(.plain).foregroundStyle(Color.blue1)
         }

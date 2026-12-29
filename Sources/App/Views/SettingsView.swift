@@ -114,12 +114,12 @@ private struct UpdateRow: View {
         case .latest: Label { Text(tr("This is the latest version")) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.good) }
         case .found(let version):
             Text(tr("Version %@ is available", "\(version)"))
-            Link(tr("What is new?"), destination: Releases.page.appendingPathComponent("tag/v\(version)")).foregroundStyle(Color.blue1)
+            Link(destination: Releases.page.appendingPathComponent("tag/v\(version)")) { Text(tr("What is new?")).hoverWords() }.foregroundStyle(Color.blue1)
         case .installing(let version): Text(tr("Installing version %@…", "\(version)"))
         case .failed(let problem):
             Text(message(problem)).foregroundStyle(Color.critical)
             if ![.unreachable, .notOpened].contains(problem) {
-                Link(tr("How to install it yourself"), destination: URL(string: "https://github.com/greenearth2003/macvitals#install")!).foregroundStyle(Color.blue1)
+                Link(destination: URL(string: "https://github.com/greenearth2003/macvitals#install")!) { Text(tr("How to install it yourself")).hoverWords() }.foregroundStyle(Color.blue1)
             }
         }
     }
@@ -185,7 +185,7 @@ private struct LimitSlider: View {
         LabeledContent(title) {
             HStack(spacing: 10) {
                 if abs(value - limit.standard) > 0.01 {
-                    Button { value = limit.standard } label: { Image(systemName: "arrow.counterclockwise") }
+                    Button { value = limit.standard } label: { Image(systemName: "arrow.counterclockwise").hoverWords() }
                         .buttonStyle(.plain).foregroundStyle(.secondary)
                         .help(tr("Back to %@", Format.temp0(limit.standard))).accessibilityLabel(tr("Reset %@", title))
                 }

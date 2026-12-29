@@ -242,7 +242,7 @@ struct FloatingContent: View {
         .accessibilityHidden(false)   // VoiceOver has no pointer to reveal them with
     }
     private func control(_ icon: String, _ help: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: icon).font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ink2).frame(width: 22, height: 20).contentShape(.rect) }
+        Button(action: action) { Image(systemName: icon).font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.ink2).frame(width: 22, height: 20).hover(.capsule) }
             .buttonStyle(.plain).help(help).accessibilityLabel(help)
     }
 }

@@ -28,7 +28,7 @@ struct ProcessesView: View {
                     Image(systemName: "magnifyingglass").foregroundStyle(Color.ink2)
                     TextField(tr("Filter by name"), text: $query).textFieldStyle(.plain)
                     if !query.isEmpty {
-                        Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.ink2) }.buttonStyle(.plain).help(tr("Clear filter"))
+                        Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.ink2).hoverWords() }.buttonStyle(.plain).help(tr("Clear filter"))
                     }
                 }
                 .padding(.horizontal, 10).padding(.vertical, 6)
@@ -39,21 +39,33 @@ struct ProcessesView: View {
                     .pickerStyle(.segmented).frame(width: 270)
             }
             if rows.isEmpty {
-                ContentUnavailableView(feed.now.processes.isEmpty ? tr("Reading processes…") : tr("Nothing matches “%@”", query), systemImage: "magnifyingglass").frame(maxWidth: .infinity, minHeight: 300)
+                ContentUnavailableView(feed.now.processes.isEmpty ? tr("Reading processes…") : tr("Nothing matches “%@”", query), systemImage: "magnifyingglass").frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                VStack(spacing: 4) {
+                VStack(spacing: 0) {
                     HStack(spacing: Row.gap) {
                         Spacer()
                         Text("CPU").frame(width: Row.percent, alignment: .trailing)
                         Text("GPU").frame(width: Row.percent, alignment: .trailing)
                         Text(tr("Memory")).frame(width: Row.bytes, alignment: .trailing)
                     }
-                    .font(.system(size: 11)).foregroundStyle(Color.ink2).padding(.horizontal, 8).accessibilityHidden(true)
-                    LazyVStack(spacing: 2) {
-                        ForEach(rows) { p in
-                            Row(process: p, icon: model.icon(for: p.id), share: value(p) / max(value(rows[0]), order == .memory ? 1 : 100), order: order)
+                    .font(.system(size: 11)).foregroundStyle(Color.ink2).padding(.horizontal, 8).padding(.bottom, 5).accessibilityHidden(true)
+                    Rectangle().fill(Color.hairline).frame(height: 1)
+                    // Only the rows scroll. They reach the edges of the card, where the scroll bar belongs, and keep
+                    // their width if macOS always shows it, so that they stay in line with the names of the columns.
+                    GeometryReader { space in
+                        ScrollView {
+                            LazyVStack(spacing: 2) {
+                                ForEach(rows) { p in
+                                    Row(process: p, icon: model.icon(for: p.id), share: value(p) / max(value(rows[0]), order == .memory ? 1 : 100), order: order)
+                                }
+                            }
+                            .frame(width: max(space.size.width - 16, 0)).frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 4).padding(.bottom, 10)
                         }
+                        .contentMargins(.bottom, 14, for: .scrollIndicators)
+                        .id(order)      // begins at the top again
                     }
+                    .padding(.trailing, -16).padding(.bottom, -16)
                 }
             }
         }
