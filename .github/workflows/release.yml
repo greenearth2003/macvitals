@@ -1,52 +1,55 @@
+# Merging main into the release branch publishes a version: a tag, and a GitHub release with the app and the terminal tool.
 name: Release
 on:
   push:
-    tags: ["v*"]
+    branches: [release]
 permissions:
   contents: read
-concurrency:
-  group: release-${{ github.ref }}
+concurrency: release
 jobs:
   release:
     runs-on: macos-15
     timeout-minutes: 20
     permissions:
-      contents: write        # create the release
-      id-token: write        # sign the attestation
-      attestations: write    # store the attestation
+      contents: write      # push the tag, create the release
+      id-token: write      # sign the attestation
+      attestations: write  # store the attestation
     steps:
       # Pinned to commits, because this job can write to the repository.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
         with:
-          fetch-depth: 0     # the whole history, to see whether the tag is on main
+          fetch-depth: 0  # the version depends on the tags
           persist-credentials: false
-      - name: Check the tag and collect the release notes
+      - name: Choose the version
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          plist="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
-          if [ "$version" != "$plist" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match version $plist in Resources/Info.plist"; exit 1
-          fi
-          if ! git merge-base --is-ancestor HEAD origin/main; then
-            echo "::error::Tag $GITHUB_REF_NAME is not on main"; exit 1
-          fi
-          awk -v heading="## [$version]" '/^## \[/ { found = index($0, heading) == 1; next } found' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
-          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
-            echo "::error::CHANGELOG.md has no notes for $version"; exit 1
-          fi
+          version=$(Scripts/next-version.sh)
+          plutil -replace CFBundleShortVersionString -string "$version" Resources/Info.plist
+          plutil -replace CFBundleVersion -string "$(git rev-list --count HEAD)" Resources/Info.plist
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "This is version $version" >> "$GITHUB_STEP_SUMMARY"
       - run: make CFLAGS="-O2 -Wall -Wextra -Werror"
       - run: make test
       - run: make dist
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
         with:
           subject-path: |
             build/dist/MacVitals-arm64.zip
             build/dist/macvitals-cli-arm64.tar.gz
             install.sh
-      - name: Create the release
+      - name: Tag
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create "$GITHUB_REF_NAME" --verify-tag
-          --title "MacVitals ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"
-          build/dist/MacVitals-arm64.zip build/dist/macvitals-cli-arm64.tar.gz build/dist/SHA256SUMS install.sh
+        run: |
+          git rev-parse -q --verify "refs/tags/v$VERSION" && exit  # from a run that stopped after this step
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$VERSION" -m "MacVitals $VERSION"
+          gh auth setup-git
+          git push origin "v$VERSION"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Scripts/release-notes.sh "$VERSION" > build/notes.md
+          gh release create "v$VERSION" build/dist/MacVitals-arm64.zip build/dist/macvitals-cli-arm64.tar.gz build/dist/SHA256SUMS install.sh \
+            --title "MacVitals $VERSION" --notes-file build/notes.md --verify-tag --latest

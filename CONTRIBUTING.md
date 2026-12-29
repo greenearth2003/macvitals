@@ -42,7 +42,13 @@ For the ports, compare `macvitals --ports` with what is plugged in. For temperat
 
 ## Releasing
 
-1. Update `CHANGELOG.md` and the version in `Resources/Info.plist`, and merge that into `main`.
-2. Tag that commit `vX.Y.Z` and push the tag.
+Development happens on `main`. The `release` branch holds what was published, and every merge into it publishes a version:
 
-`.github/workflows/release.yml` does the rest: it builds and tests the tag, attests the files, and creates the release with the notes from `CHANGELOG.md`. It stops if the tag does not match `Info.plist`, is not on `main`, or has no notes. `install.sh` and the update button rely on the tag and on the names of the files in `build/dist`. The button offers whatever GitHub calls the latest release.
+1. On `main`, describe the version in `CHANGELOG.md`, and raise it in `Resources/Info.plist` for a new feature or a big change.
+2. Open a pull request from `main` to `release`, and merge it with "Create a merge commit". Squashing would make the two branches drift apart.
+
+`.github/workflows/release.yml` then builds and tests, attests where the files come from, tags `vX.Y.Z`, and creates a GitHub release with the app, the terminal tool, their checksums and `install.sh`. Nothing is published if a test fails. Do not push version tags by hand.
+
+The version is the one in `Info.plist` if it has no tag yet. If it has not been raised, it is the one after the newest tag: 3.0.0 is followed by 3.0.1. Without a section in `CHANGELOG.md`, the release lists the commits. `Scripts/next-version.sh` shows which version would come next.
+
+`install.sh`, the install commands in the README and the update button rely on the tag and on the names of the files. `SHA256SUMS` lists only the app and the terminal tool, because those commands check every file it names. The button offers whatever GitHub calls the latest release.

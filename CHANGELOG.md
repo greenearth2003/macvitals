@@ -2,11 +2,6 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
-
-- Installs and updates with one command: `curl -fsSL https://github.com/greenearth2003/macvitals/releases/latest/download/install.sh | sh`.
-- Releases are built by GitHub Actions from the tagged source, with an attestation that `gh attestation verify` can check.
-
 ## [3.0.0] - 2026-12-29
 
 - New overview. One sentence says how the Mac is doing or names what needs attention, eight cards show the numbers, and a click on a card shows its details below.
@@ -23,6 +18,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Security: `macvitals --ports` removes control characters from the names that devices give themselves. A malicious USB device could have sent commands to the terminal that way.
 - Security: the app and the terminal tool use the hardened runtime, which keeps other programs from loading their code into them.
 - The README said 0.3% of a core in the menu bar in one place; it is 0.4 to 0.5%.
+- Installs and updates with one command: `curl -fsSL https://github.com/greenearth2003/macvitals/releases/latest/download/install.sh | sh`.
+- GitHub builds the releases from the source in this repository, and `gh attestation verify` can check that.
 
 ## [2.2.1] - 2026-12-29
 
