@@ -4,6 +4,7 @@
 #include <signal.h>
 #include <spawn.h>
 #include <sys/mman.h>
+#include <sys/sysctl.h>
 #include <unistd.h>
 #include <util.h>
 
@@ -126,14 +127,20 @@ int main(void) {
     check("a busy process could use a whole core", busy.demand > 0.7 && busy.demand < 1.5);
     pid_t late = 0;
     proc_listchildpids(worker, &late, sizeof late);
-    check("a slowed process gets no performance cores", fast_share(worker) < 0.05);
-    check("nor does what it starts", late && fast_share(late) < 0.05);
+    check("a slowed process starts others as before", late > 0);
+    // A virtual machine, as on GitHub, does not tell the kinds of cores apart.
+    int virtual = 0;
+    size_t length = sizeof virtual;
+    sysctlbyname("kern.hv_vmm_present", &virtual, &length, NULL, 0);
+    if (virtual) puts("skip which cores a slowed process gets: this is a virtual machine");
+    if (!virtual) check("it gets no performance cores", fast_share(worker) < 0.05);
+    if (!virtual) check("nor does what it starts", fast_share(late) < 0.05);
     apps_free(me);
-    check("both get them back", fast_share(worker) > 0.3 && fast_share(late) > 0.3);
+    if (!virtual) check("both get them back", fast_share(worker) > 0.3 && fast_share(late) > 0.3);
     apps_slow(me);
     AppUse other = {.pid = 1};
     apps_sample(&other, 1);
-    check("so does what outlives its app", fast_share(worker) > 0.3 && fast_share(late) > 0.3);
+    if (!virtual) check("so does what outlives its app", fast_share(worker) > 0.3 && fast_share(late) > 0.3);
     kill(late, SIGKILL);
     kill(worker, SIGKILL);
     waitpid(worker, NULL, 0);
