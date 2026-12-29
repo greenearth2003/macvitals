@@ -346,13 +346,17 @@
 "Welcome to MacVitals" = "Chào mừng đến với MacVitals";
 "A one-minute tour of the important parts. Choose your language and temperature unit first." = "Dành một phút xem các phần chính nhé. Trước tiên, hãy chọn ngôn ngữ và đơn vị nhiệt độ.";
 "How hot is your Mac?" = "Máy đang nóng cỡ nào?";
-"Each bar shows how close a part is to its own limit. The fuller the bar, the closer. Right now the hottest point is %@." = "Mỗi thanh cho biết bộ phận đó còn cách giới hạn của nó bao xa. Thanh càng đầy thì càng gần giới hạn. Lúc này, điểm nóng nhất là %@.";
+"Each bar shows how close a part is to its own limit. The fuller the bar, the closer. Right now the hottest point is %@. Later, click any card above to see its details." = "Mỗi thanh cho biết bộ phận đó còn cách giới hạn của nó bao xa. Thanh càng đầy thì càng gần giới hạn. Lúc này, điểm nóng nhất là %@. Sau này, bấm vào ô bất kỳ ở trên để xem chi tiết của ô đó.";
 "Click Battery" = "Bấm vào Pin";
 "This page shows how much capacity is left and what used it up." = "Trang này cho biết pin còn bao nhiêu dung lượng và chai vì đâu.";
 "How fast will the battery wear out?" = "Pin sẽ chai nhanh cỡ nào?";
 "Drag the slider below the chart: a cooler battery lasts longer. The estimate improves if you correct the date under “In use since”." = "Thử kéo thanh trượt dưới biểu đồ: pin càng mát thì càng bền. Sửa đúng ngày ở mục “Dùng từ ngày” sẽ giúp ước tính sát hơn.";
 "Now click Ports" = "Giờ bấm vào Cổng kết nối";
 "This page is about everything you plug into your Mac." = "Trang này cho biết mọi thứ bạn đang cắm vào máy.";
+"Now click Processes" = "Giờ bấm vào Ứng dụng";
+"This page shows what keeps your Mac busy, and what you can do about it." = "Trang này cho biết điều gì đang làm máy bận, và bạn có thể làm gì.";
+"When your Mac is slow or hot" = "Khi máy chậm hoặc nóng";
+"These open apps take the most, and a light bulb marks where something would help. “Run light” moves an app to the efficiency cores while you use other apps, and gives it full speed when it needs it. “Reopen” and “Quit” give memory back. MacVitals always asks first. The question mark at the top right explains more." = "Đây là các ứng dụng đang nặng máy nhất, bóng đèn cho biết chỗ nào nên xử lý. “Chạy nhẹ” đưa ứng dụng sang nhân tiết kiệm điện khi bạn dùng ứng dụng khác, và vẫn cho đủ tốc độ khi cần. “Mở lại” và “Thoát” lấy lại RAM. MacVitals luôn hỏi trước khi làm. Bấm dấu hỏi ở góc phải để xem kỹ hơn.";
 "What goes through each port" = "Từng cổng đang làm gì";
 "Click a port to see what is plugged in, the power through it, and how fast it reads and writes. Hold ⌘ and click to see several." = "Bấm vào một cổng để xem thiết bị đang cắm, nguồn vào, nguồn ra và tốc độ đọc, ghi. Giữ ⌘ rồi bấm để xem nhiều cổng.";
 "Try the floating window" = "Thử cửa sổ nổi";
@@ -364,7 +368,7 @@
 "Allow notifications" = "Cho phép thông báo";
 "Alerts are on" = "Đã bật cảnh báo";
 "You are all set" = "Xong rồi!";
-"Close this window whenever you like: MacVitals stays in the menu bar and uses even less of your Mac. To see this tour again, open the Help menu." = "Bạn cứ đóng cửa sổ này khi không cần: MacVitals vẫn nằm trên thanh menu và càng ít tốn máy hơn. Muốn xem lại hướng dẫn, mở menu Trợ giúp.";
+"Close this window whenever you like: MacVitals stays in the menu bar and uses even less of your Mac. New versions are under “Check for Updates…” in Settings. To see this tour again, open the Help menu." = "Bạn cứ đóng cửa sổ này khi không cần: MacVitals vẫn nằm trên thanh menu và càng ít tốn máy hơn. Bản mới có ở nút “Kiểm tra bản cập nhật…” trong Cài đặt. Muốn xem lại hướng dẫn, mở menu Trợ giúp.";
 "Step %d of %d" = "Bước %d trên %d";
 "Skip" = "Bỏ qua";
 "Back" = "Quay lại";

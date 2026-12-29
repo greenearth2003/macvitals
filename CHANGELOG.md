@@ -2,7 +2,7 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [3.0.0] - 2026-12-29
+## [3.0.0] - 2026-12-30
 
 - New overview. One sentence says how the Mac is doing or names what needs attention, eight cards show the numbers, and a click on a card shows its details below.
 - New Compute page: load over time and per core, clock speeds, temperatures, and what the GPU is doing.
@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The Processes page names the apps that weigh the most on the Mac, each with everything it runs, and says what would help. It does nothing without a click and a second question.
   - Run light: the app stays open but moves to the efficiency cores while you use other apps. It gets the performance cores back whenever it needs them.
   - Reopen or quit, the way ⌘Q does. Afterwards it says how much memory came back. If an app cannot be quit right now, because it plays sound for example, its tile says why and what to do.
+- The guide has a step for these apps, and says where to look for new versions. Open it again from the Help menu.
 - The fast cores of an M5 are called "performance" instead of "super".
 - The Processes page shows how much of the GPU each process uses, and can sort by it.
 - What can be clicked changes its background under the pointer, and the buttons at the top right are larger.

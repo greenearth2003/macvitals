@@ -20,6 +20,7 @@ struct HeavyApps: View {
             if !others.isEmpty { alsoLight }
         }
         .fixedSize(horizontal: false, vertical: true)
+        .guide(.apps)
         .onHover { watch.held = $0 }
         .alert(question, isPresented: Binding { watch.request != nil } set: { if !$0 { watch.request = nil } }, presenting: watch.request) { request in
             if request.action == .light {

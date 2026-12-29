@@ -15,6 +15,7 @@ Temperature, CPU, GPU, memory, network, storage, power and USB-C ports for Apple
 - **Light on your Mac.** About 0.5% of one CPU core in the menu bar, about 1.5% with the full window open, roughly 45 to 75 MB of memory and an app of 1.5 MB.
 - **Uses only what it shows.** Each view measures just the numbers on screen. Close the window or shrink it, and MacVitals does less work by itself. [How that works](#light-on-your-mac)
 - **Sees what is plugged in.** A drawing of your own MacBook with every port in its real place. Click one to see which device it holds, how many watts go in or out, and how fast it reads and writes. An iPhone, iPad or AirPods also show their model, battery and roughly when they will be full.
+- **Helps when the Mac is slow or hot.** It names the apps that weigh the most and says what would help. Run one light, on the efficiency cores, and it still gets full speed when it needs it; or reopen or quit it to get memory back. Always with a question first.
 - **Knows how your battery ages.** Capacity left, what wore it out, and a forecast for the coming years with a best and a worst case.
 - **Shows where the power comes from.** Battery, charger with the battery idle, or both at once.
 - **Looks after your SSD.** How much room is left and what takes it up, how fast the drive reads and writes, and how much of its life is used.
@@ -127,6 +128,11 @@ To update, click "Check for Updates…" in Settings, or repeat the install. The 
   <img alt="Ports page: the sides of a MacBook Air with its ports, and the power and data rates of the charger, display and hub" src="docs/images/ports-light.png">
 </picture>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/processes-dark.png">
+  <img alt="Processes page: the three apps that weigh the most, each with buttons to run it light, reopen it or quit it, above the list of the busiest processes" src="docs/images/processes-light.png">
+</picture>
+
 <p>
   <img width="252" alt="Floating window" src="docs/images/floating-dark.png">
   <img width="252" alt="Compact floating window" src="docs/images/floating-compact-light.png">
@@ -185,6 +191,7 @@ MacVitals theo dõi nhiệt độ (°C hoặc °F), CPU, GPU, RAM, mạng, bộ 
 - **Hiện gì đo nấy.** Mỗi chế độ chỉ đo những số đang hiển thị. Đóng hoặc thu nhỏ cửa sổ là app tự giảm việc, không chiếm tài nguyên vô ích.
 - **Tự trả lại RAM.** Trang nào một phút không mở tới thì app trả lại bộ nhớ của trang đó, và trả ngay khi macOS báo thiếu RAM.
 - **Biết đang cắm gì.** Hình vẽ đúng dòng MacBook của bạn, cổng nào nằm đúng chỗ cổng đó. Bấm vào cổng để xem đang cắm thiết bị gì, nguồn vào hay nguồn ra bao nhiêu watt, đọc và ghi nhanh cỡ nào. iPhone, iPad và AirPods còn hiện đúng tên máy, mức pin và ước tính bao lâu nữa thì đầy.
+- **Giúp khi máy chậm hoặc nóng.** App chỉ ra ứng dụng nào đang nặng máy nhất và nên làm gì. Cho nó chạy nhẹ trên nhân tiết kiệm điện mà vẫn đủ tốc độ khi cần, hoặc mở lại, thoát để lấy lại RAM. Luôn hỏi bạn trước khi làm.
 - **Biết pin chai ra sao.** Dung lượng còn lại, chai vì đâu, và dự báo cho các năm tới.
 - **Biết máy đang lấy điện từ đâu.** Từ pin, thẳng từ bộ sạc để pin nghỉ, hay từ cả hai.
 - **Theo dõi bộ nhớ trong.** Còn trống bao nhiêu, thứ gì đang chiếm chỗ, đọc và ghi nhanh cỡ nào, SSD đã mòn đến đâu.
