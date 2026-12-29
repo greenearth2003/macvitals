@@ -2,6 +2,8 @@
 
 /* Pages */
 "Overview" = "Tổng quan";
+"Compute" = "Hiệu năng";
+"Storage" = "Bộ nhớ trong";
 "Battery" = "Pin";
 "Ports" = "Cổng kết nối";
 "Processes" = "Ứng dụng";
@@ -21,15 +23,41 @@
 "macOS blocks heat alerts from MacVitals. Click, then allow notifications." = "macOS đang chặn cảnh báo nhiệt của MacVitals. Bấm vào đây rồi cho phép thông báo.";
 "Heat alerts are blocked. Open System Settings" = "Cảnh báo nhiệt đang bị chặn. Mở Cài đặt hệ thống";
 
+/* Overview */
+"Measuring…" = "Đang đo…";
+"Everything looks normal" = "Mọi thứ đều bình thường";
+"%@ is too hot" = "%@ đang quá nóng";
+"%@ is getting hot" = "%@ đang nóng lên";
+"Slowed down a little to stay cool" = "Đang giảm tốc nhẹ để hạ nhiệt";
+"Slowed down a lot to cool off" = "Đang giảm tốc mạnh để hạ nhiệt";
+"Memory is running short" = "RAM sắp hết";
+"Storage is almost full" = "Bộ nhớ trong gần đầy";
+"The battery is almost empty" = "Pin gần cạn";
+"Hottest point %@" = "Điểm nóng nhất %@";
+"battery %@" = "pin %@";
+"Battery taking %@" = "Pin nhận %@";
+"%@ free" = "Còn trống %@";
+"Free" = "Còn trống";
+"In use" = "Đang dùng";
+"Charge" = "Mức pin";
+"Until full" = "Còn bao lâu thì đầy";
+"Time left" = "Còn dùng được";
+"Going into the battery" = "Đang nạp vào pin";
+"Coming from the battery" = "Đang lấy từ pin";
+"Battery temperature" = "Nhiệt độ pin";
+"%@ min ago" = "%@ phút trước";
+"%@ ago" = "%@ trước";
+"Now" = "Bây giờ";
+
 /* Heat */
-"Heat" = "Độ nóng của máy";
 "Not throttling" = "Chạy đủ tốc độ";
 "Slightly throttled" = "Giảm tốc nhẹ vì nóng";
 "Throttling" = "Đang giảm tốc vì nóng";
 "Unknown" = "Không rõ";
-"CPU efficiency" = "CPU tiết kiệm";
-"CPU performance" = "CPU hiệu năng";
-"CPU super" = "CPU siêu mạnh";
+"CPU efficiency" = "CPU tiết kiệm điện";
+"CPU performance" = "CPU hiệu năng cao";
+"CPU super" = "CPU hiệu năng cao";
+"Fastest %@" = "%@ nhất";
 "Normal" = "Bình thường";
 "Warm, ages faster" = "Hơi nóng, pin nhanh chai";
 "Too hot" = "Quá nóng";
@@ -56,19 +84,27 @@
 "The charger powers the Mac and fills the battery." = "Bộ sạc vừa nuôi máy vừa sạc pin.";
 "The charger powers the Mac directly. The battery is idle, which spares it." = "Máy chạy thẳng bằng điện từ bộ sạc. Pin được nghỉ nên bền hơn.";
 "The Mac needs more than the charger gives, so the battery helps out." = "Máy cần nhiều điện hơn bộ sạc cấp được, nên pin hỗ trợ thêm.";
-"From battery" = "Lấy từ pin";
-"From charger, battery taking %@" = "Từ bộ sạc, đang sạc pin %@";
-"Straight from charger, battery idle" = "Thẳng từ bộ sạc, pin nghỉ";
-"From charger, plus %@ from battery" = "Từ bộ sạc, thêm %@ từ pin";
 
 /* Load */
 "CPU load" = "Mức dùng CPU";
-"Load average %.1f  %.1f  %.1f" = "Tải trung bình %.1f  %.1f  %.1f";
+"GPU load" = "Mức dùng GPU";
+"Details" = "Chi tiết";
+"Whole Mac" = "Cả máy";
+"Open %@" = "Mở %@";
+"%d cores" = "%d nhân";
+"Clock speed" = "Xung nhịp";
+"%.2f of %.2f GHz" = "%.2f / %.2f GHz";
+"Idle" = "Nghỉ";
+"Memory in use" = "RAM đang dùng";
+"Time at each clock speed, in GHz" = "Thời gian chạy ở từng mức xung nhịp, tính bằng GHz";
+"The full height is all of the time. Bars on the right mean that the GPU works at full speed." = "Cột cao hết cỡ là chạy ở mức đó suốt. Các cột bên phải cao nghĩa là GPU đang chạy hết tốc độ.";
+"macOS reports the GPU as a whole, not core by core." = "macOS chỉ cho biết số liệu của cả GPU, không có riêng từng nhân.";
+"Load average" = "Tải trung bình";
+"Tasks running or waiting for a core, over the last 1, 5 and 15 minutes. This Mac has %d cores." = "Số việc đang chạy hoặc chờ đến lượt, tính trong 1, 5 và 15 phút qua. Máy này có %d nhân CPU.";
 "Load per core" = "Mức dùng từng nhân CPU";
 "Green: efficient cores. Blue: fast cores. Yellow above 50%, orange above 80%, red above 95%." = "Xanh lá: nhân tiết kiệm điện. Xanh dương: nhân hiệu năng cao. Trên 50% thành vàng, trên 80% thành cam, trên 95% thành đỏ.";
 "Temperature" = "Nhiệt độ";
 "Memory" = "RAM";
-"Pressure normal" = "Còn thoải mái";
 "Pressure high" = "Sắp thiếu RAM";
 "Pressure critical" = "Thiếu RAM";
 "%@ of %@" = "%@ / %@";
@@ -79,8 +115,6 @@
 "Network" = "Mạng";
 "Down" = "Tải xuống";
 "Up" = "Tải lên";
-"Disk" = "Ổ đĩa";
-"%@ free of %@" = "Còn trống %@ / %@";
 "Read" = "Đọc";
 "Write" = "Ghi";
 "%d h %d min" = "%d giờ %d phút";
@@ -91,7 +125,8 @@
 "Reading the battery…" = "Đang đọc thông tin pin…";
 "Estimate" = "Ước tính";
 "Too early to tell" = "Chưa đủ dữ liệu";
-"An estimate needs a battery older than six months with some wear on it. If the date above is wrong, correct it." = "Pin cần dùng trên sáu tháng và đã chai một chút thì mới ước tính được. Nếu ngày ở trên chưa đúng, hãy sửa lại.";
+"An estimate needs a battery older than six months with some wear on it. This one counts as in use since %@." = "Pin cần dùng trên sáu tháng và đã chai một chút thì mới ước tính được. App đang tính pin này dùng từ ngày %@.";
+"Correct the Date…" = "Sửa ngày này…";
 "Capacity left" = "Dung lượng còn lại";
 "%d of %d mAh" = "%d / %d mAh";
 "of its capacity when new" = "so với lúc pin còn mới";
@@ -223,7 +258,7 @@
 "Charger" = "Bộ sạc";
 "Display" = "Màn hình";
 "Hub" = "Hub chia cổng";
-"Storage" = "Ổ lưu trữ";
+"External drive" = "Ổ lưu trữ ngoài";
 "Camera" = "Webcam";
 "Phone or camera" = "Điện thoại hoặc máy ảnh";
 "Battery %d%%, charging" = "Pin %d%%, đang sạc";
@@ -325,3 +360,49 @@
 "MacVitals does not measure this one." = "MacVitals không đo cổng này.";
 "front" = "phía trước";
 "rear" = "phía sau";
+
+/* Storage */
+"Space" = "Dung lượng";
+"Your data and apps" = "Dữ liệu và ứng dụng của bạn";
+"Swap for memory" = "RAM tạm chuyển ra";
+"macOS can clear by itself" = "macOS tự dọn được khi cần";
+"Copies and caches that macOS removes when room is needed. They count as in use until then." = "Bản sao và bộ nhớ đệm mà macOS sẽ xoá khi cần chỗ. Cho đến lúc đó vẫn tính là đang dùng.";
+"Manage in System Settings…" = "Quản lý trong Cài đặt hệ thống…";
+"macOS shows there what takes up space and how to make room" = "Ở đó macOS cho biết thứ gì đang chiếm chỗ và cách dọn bớt";
+"free of %@" = "còn trống, trên tổng %@";
+"%@ in use" = "Đã dùng %@";
+"Almost full" = "Gần đầy";
+"Filling up" = "Sắp đầy";
+"Healthy" = "Còn tốt";
+"Worn out, back up your data" = "Đã mòn, hãy sao lưu dữ liệu";
+"Life left" = "Tuổi thọ còn lại";
+"The SSD counts this itself, against the amount of writing it was built for." = "SSD tự tính, so với lượng ghi mà nó được thiết kế để chịu.";
+"Spare cells left" = "Ô nhớ dự phòng còn lại";
+"They replace cells that wear out." = "Dùng để thay cho những ô nhớ đã mòn.";
+"Written since new" = "Đã ghi từ lúc mới";
+"Writing is what wears an SSD." = "Ghi dữ liệu mới làm mòn SSD.";
+"Read since new" = "Đã đọc từ lúc mới";
+"Reading does not wear an SSD." = "Đọc dữ liệu không làm mòn SSD.";
+"Reading and writing" = "Tốc độ đọc và ghi";
+
+/* Updates */
+"Check for Updates…" = "Kiểm tra bản cập nhật…";
+"Goes online only when you click" = "Chỉ kết nối mạng khi bạn bấm";
+"Checking…" = "Đang kiểm tra…";
+"This is the latest version" = "Đây là bản mới nhất";
+"Version %@ is available" = "Đã có bản %@";
+"What is new?" = "Có gì mới?";
+"Update…" = "Cập nhật…";
+"Update MacVitals to version %@?" = "Cập nhật MacVitals lên bản %@?";
+"You have version %@. The new one is downloaded from GitHub and checked, then MacVitals opens again. Your settings and battery history stay." = "Bạn đang dùng bản %@. MacVitals sẽ tải bản mới từ GitHub, kiểm tra rồi tự mở lại. Cài đặt và lịch sử pin vẫn giữ nguyên.";
+"The terminal tool is updated too." = "Công cụ dòng lệnh cũng được cập nhật theo.";
+"Update Now" = "Cập nhật ngay";
+"Not Now" = "Để sau";
+"Installing version %@…" = "Đang cài bản %@…";
+"How to install it yourself" = "Xem cách tự cài";
+"Could not reach GitHub. Check your connection and try again." = "Không kết nối được tới GitHub. Hãy kiểm tra mạng rồi thử lại.";
+"MacVitals may not change the folder that it is in." = "MacVitals không có quyền thay đổi thư mục đang chứa nó.";
+"The download did not pass its check, so nothing was changed." = "Bản tải về không qua được bước kiểm tra, nên chưa có gì thay đổi.";
+"The new version needs macOS %@ or later. Nothing was changed." = "Bản mới cần macOS %@ trở lên. Chưa có gì thay đổi.";
+"The new version could not be put in place. The one you have is still there." = "Không đặt được bản mới vào chỗ. Bản bạn đang dùng vẫn còn nguyên.";
+"macOS did not open the new version, so the one you have was put back." = "macOS không mở được bản mới, nên bản cũ đã được đặt lại.";

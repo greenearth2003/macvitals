@@ -2,6 +2,23 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [3.0.0] - 2026-12-29
+
+- New overview. One sentence says how the Mac is doing or names what needs attention, eight cards show the numbers, and a click on a card shows its details below.
+- New Compute page: load over time and per core, clock speeds, temperatures, and what the GPU is doing.
+- New Storage page: free space and what fills the drive, reading and writing speed, and how worn the SSD is.
+- "Check for Updates…" in Settings and in the MacVitals menu. If there is a newer version, MacVitals asks, then downloads, checks and installs it, and opens again. This is the only time it goes online.
+- One meaning for each color: blue is data, yellow and red are warnings. The colors of the CPU cores stay as they were.
+- Charts say how far back they go.
+- The pages are in the View menu, with ⌘1 to ⌘6. Battery, Ports and Processes have moved to ⌘4, ⌘5 and ⌘6.
+- The Battery page has a button to correct the date where the estimate is still missing.
+- Clearer Vietnamese names for the two kinds of CPU cores.
+- Fixed: the GPU load could disagree with its clock speeds while the load changed. Both now come from the same measurement.
+- Fixed: the disk speed counted external drives too. It is now that of the drive inside the Mac.
+- Security: `macvitals --ports` removes control characters from the names that devices give themselves. A malicious USB device could have sent commands to the terminal that way.
+- Security: the app and the terminal tool use the hardened runtime, which keeps other programs from loading their code into them.
+- The README said 0.3% of a core in the menu bar in one place; it is 0.4 to 0.5%.
+
 ## [2.2.1] - 2026-12-29
 
 - Fixed: "Hottest point" and "Highest since launch" stayed empty on a MacBook Air M5, which has no sensor of the name that the M4 uses. It now shows the chip's own figure for its hottest point. Macs with neither sensor show the hottest one that could be read, so these two are only empty if no temperature of the chip can be read at all.

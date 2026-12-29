@@ -18,10 +18,16 @@ struct BatteryView: View {
                     HStack(spacing: 14) { table(b); advice(b) }.frame(height: 178)
                 } else {
                     Card(tr("Estimate")) {
-                        ContentUnavailableView(tr("Too early to tell"), systemImage: "hourglass",
-                                               description: Text(tr("An estimate needs a battery older than six months with some wear on it. If the date above is wrong, correct it.")))
+                        ContentUnavailableView {
+                            Label(tr("Too early to tell"), systemImage: "hourglass")
+                        } description: {
+                            Text(tr("An estimate needs a battery older than six months with some wear on it. This one counts as in use since %@.", Format.day(b.since)))
+                        } actions: {
+                            SincePicker(date: b.since, save: model.setSince) { Text(tr("Correct the Date…")) }.buttonStyle(.bordered)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                    .frame(height: 260)
+                    .frame(height: 320)
                 }
             }
         } else {
@@ -42,7 +48,7 @@ struct BatteryView: View {
             HStack(spacing: 16) {
                 key(.blue1, tr("Left"), b.health)
                 key(.aqua3, tr("Lost to charge cycles"), b.fromCycles(.likely))
-                key(.orange2, tr("Lost to age and heat"), 1 - b.health - b.fromCycles(.likely))
+                key(.aqua3.opacity(0.45), tr("Lost to age and heat"), 1 - b.health - b.fromCycles(.likely))
             }
             .font(.system(size: 12))
             Spacer(minLength: 0)
@@ -62,15 +68,22 @@ struct BatteryView: View {
     private func facts(_ b: Battery) -> some View {
         Card(tr("This battery")) {
             VStack(spacing: 9) {
-                fact(tr("Charge cycles"), tr("%d of %d", b.wear.cycles, b.wear.rated_cycles))
-                fact(tr("Temperature now"), Format.temp1(feed.now.sensor(T_BATT)?.now))
-                fact(tr("Average temperature"), Format.temp1(b.averageTemp))
-                fact(tr("Age"), tr("%.1f years", b.wear.age))
-                if let source = feed.now.source { fact(tr("Running on"), source == .battery ? tr("Battery") : source == .both ? tr("Charger + battery") : source == .charging ? tr("Charger, charging") : tr("Charger, battery idle")).help(source.explanation) }
+                Fact(tr("Charge cycles"), tr("%d of %d", b.wear.cycles, b.wear.rated_cycles))
+                Fact(tr("Temperature now"), Format.temp1(feed.now.sensor(T_BATT)?.now))
+                Fact(tr("Average temperature"), Format.temp1(b.averageTemp))
+                Fact(tr("Age"), tr("%.1f years", b.wear.age))
+                if let source = feed.now.source { Fact(tr("Running on"), source.name).help(source.explanation) }
                 HStack {
                     Text(tr("In use since")).foregroundStyle(Color.ink2)
                     Spacer()
-                    SincePicker(date: b.since) { model.setSince($0) }
+                    SincePicker(date: b.since, save: model.setSince) {
+                        HStack(spacing: 6) {
+                            Text(Format.day(b.since)).fontWeight(.semibold).monospacedDigit().foregroundStyle(Color.ink)
+                            Image(systemName: "calendar").font(.system(size: 11)).foregroundStyle(Color.blue1)
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
                 }
                 if b.wear.age_guessed {
                     Label(tr("Guessed from when this Mac was set up. Correct it if you know better."), systemImage: "info.circle")
@@ -78,13 +91,6 @@ struct BatteryView: View {
                 }
             }
             .font(.system(size: 13))
-        }
-    }
-    private func fact(_ name: String, _ value: String) -> some View {
-        HStack {
-            Text(name).foregroundStyle(Color.ink2)
-            Spacer()
-            Live(value).fontWeight(.semibold).foregroundStyle(Color.ink)
         }
     }
 
@@ -199,10 +205,11 @@ struct BatteryView: View {
     }
 }
 
-/// Shows the date in words; a click opens a calendar, with menus to jump by month and year.
-private struct SincePicker: View {
+/// A button that opens a calendar, with menus to jump by month and year.
+private struct SincePicker<Label: View>: View {
     let date: Date
     let save: (Date) -> Void
+    @ViewBuilder let label: Label
     @State private var open = false
     private let calendar: Calendar = {
         var c = Calendar(identifier: .gregorian)
@@ -215,26 +222,20 @@ private struct SincePicker: View {
     }
 
     var body: some View {
-        Button { open = true } label: {
-            HStack(spacing: 6) {
-                Text(Format.day(date)).fontWeight(.semibold).monospacedDigit().foregroundStyle(Color.ink)
-                Image(systemName: "calendar").font(.system(size: 11)).foregroundStyle(Color.blue1)
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain).help(tr("Change the date")).accessibilityLabel(tr("In use since %@. Change", Format.day(date)))
-        .popover(isPresented: $open, arrowEdge: .bottom) {
-            VStack(spacing: 12) {
-                Text(tr("When did you start using this battery?")).font(.system(size: 13, weight: .semibold))
-                HStack {
-                    Picker(tr("Month"), selection: part(.month)) { ForEach(1...12, id: \.self) { Text(calendar.monthSymbols[$0 - 1]).tag($0) } }
-                    Picker(tr("Year"), selection: part(.year)) { ForEach(2020...calendar.component(.year, from: range.upperBound), id: \.self) { Text(String($0)).tag($0) } }
+        Button { open = true } label: { label }
+            .help(tr("Change the date")).accessibilityLabel(tr("In use since %@. Change", Format.day(date)))
+            .popover(isPresented: $open, arrowEdge: .bottom) {
+                VStack(spacing: 12) {
+                    Text(tr("When did you start using this battery?")).font(.system(size: 13, weight: .semibold))
+                    HStack {
+                        Picker(tr("Month"), selection: part(.month)) { ForEach(1...12, id: \.self) { Text(calendar.monthSymbols[$0 - 1]).tag($0) } }
+                        Picker(tr("Year"), selection: part(.year)) { ForEach(2020...calendar.component(.year, from: range.upperBound), id: \.self) { Text(String($0)).tag($0) } }
+                    }
+                    .labelsHidden()
+                    DatePicker(tr("Day"), selection: Binding(get: { date }, set: save), in: range, displayedComponents: .date).labelsHidden().datePickerStyle(.graphical)
                 }
-                .labelsHidden()
-                DatePicker(tr("Day"), selection: Binding(get: { date }, set: save), in: range, displayedComponents: .date).labelsHidden().datePickerStyle(.graphical)
+                .padding(16)
             }
-            .padding(16)
-        }
     }
 
     private func part(_ unit: Calendar.Component) -> Binding<Int> {
@@ -325,7 +326,7 @@ private struct CapacityBar: View {
                 HStack(spacing: 2) {
                     Rectangle().fill(Color.blue1).frame(width: max(0, w * (grown ? health : 0)))
                     Rectangle().fill(Color.aqua3).frame(width: max(2, w * cycles))
-                    Rectangle().fill(Color.orange2)
+                    Rectangle().fill(Color.aqua3.opacity(0.45))
                 }
                 .clipShape(.rect(cornerRadius: 9, style: .continuous))
                 UnevenRoundedRectangle(bottomTrailingRadius: 3, topTrailingRadius: 3).fill(Color.ink2.opacity(0.45)).frame(width: 5, height: 14)   // the terminal

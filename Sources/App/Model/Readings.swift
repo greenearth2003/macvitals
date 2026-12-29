@@ -9,7 +9,7 @@ struct SensorReading: Identifiable, Equatable {
     let crit: Double
     let stale: Bool
 
-    enum Level { case normal, warm, hot }
+    typealias Level = Condition.Level
     var level: Level {
         guard let now, !stale else { return .normal }
         return now >= crit ? .hot : now >= warn ? .warm : .normal
@@ -44,6 +44,14 @@ enum PowerSource: Int32 {
         case .battery: tr("On battery")
         case .charging: tr("Charging")
         case .charger: tr("Charger only")
+        case .both: tr("Charger + battery")
+        }
+    }
+    var name: String {
+        switch self {
+        case .battery: tr("Battery")
+        case .charging: tr("Charger, charging")
+        case .charger: tr("Charger, battery idle")
         case .both: tr("Charger + battery")
         }
     }
@@ -102,7 +110,7 @@ struct DeviceReading: Identifiable, Equatable {
         case DEVICE_CHARGER: tr("Charger")
         case DEVICE_DISPLAY: tr("Display")
         case DEVICE_HUB: tr("Hub")
-        case DEVICE_STORAGE: tr("Storage")
+        case DEVICE_STORAGE: tr("External drive")
         case DEVICE_CAMERA: tr("Camera")
         case DEVICE_PHONE: tr("Phone or camera")
         case DEVICE_PRINTER: tr("Printer")
@@ -157,6 +165,14 @@ struct AirPodsReading: Identifiable, Equatable {
     }
 }
 
+/// What fills the drive inside the Mac, and how worn it is.
+struct StorageReading: Equatable {
+    let files: Double, system: Double, swap: Double     // bytes
+    let clearable: Double                               // bytes that macOS frees by itself when room is needed
+    let life: Double?, spare: Double?                   // 0 to 1
+    let written: Double?, read: Double?                 // bytes since it was new
+}
+
 struct Snapshot {
     var tick = 0
     var cores: [Double] = []
@@ -166,11 +182,16 @@ struct Snapshot {
     var cpu = 0.0
     var load = [0.0, 0.0, 0.0]
     var slowGHz: Double?, fastGHz: Double?
+    var slowTopGHz: Double?, fastTopGHz: Double?
     var gpu: Double?, gpuWatts: Double?, systemWatts: Double?
+    var gpuCores: Int?, gpuGHz: Double?, gpuMemory: Double?
+    /// The clock speeds of the GPU, slowest first, and the share of time it ran at each. Empty if they are not known.
+    var gpuClocks: [(ghz: Double, share: Double)] = [], gpuOff = 1.0
     var memTotal = 1.0, memApp = 0.0, memWired = 0.0, memCompressed = 0.0, swap = 0.0
     var memPressure = 1
     var netIn = 0.0, netOut = 0.0, diskRead = 0.0, diskWrite = 0.0
     var diskFree = 0.0, diskTotal = 1.0
+    var storage: StorageReading?   // nil until it is measured
     var batteryPercent: Int?, batteryMinutes: Int?
     var charging = false
     var source: PowerSource?       // nil on a Mac without a battery
@@ -186,28 +207,64 @@ struct Snapshot {
     var memFraction: Double { memUsed / memTotal }
     func sensor(_ index: Int) -> SensorReading? { sensors.first { $0.id == index } }
     var ready: Bool { tick > 0 }
+
+    /// Average load of the slower and of the faster cores.
+    var slowLoad: Double { Self.mean(cores.prefix(slowCores)) }
+    var fastLoad: Double { Self.mean(cores.dropFirst(slowCores)) }
+    private static func mean(_ part: ArraySlice<Double>) -> Double { part.isEmpty ? 0 : part.reduce(0, +) / Double(part.count) }
+
+    /// What macOS calls the slower and the faster cores.
+    var slowKind: String { Self.kind(slowName) }
+    var fastKind: String {
+        // Some languages have one name for "performance" and "super", and some chips have both kinds.
+        let name = Self.kind(fastName)
+        return name == slowKind ? tr("Fastest %@", name) : name
+    }
+    var diskFraction: Double { 1 - diskFree / diskTotal }
+    /// macOS itself needs room to work, for swap and for updates.
+    var diskLevel: SensorReading.Level { diskFree < diskTotal * 0.05 ? .hot : diskFree < diskTotal * 0.1 ? .warm : .normal }
+    var batteryLow: Bool { source == .battery && (batteryPercent ?? 100) < 20 }
+    var condition: Condition {
+        let sensors: [Condition.Part: Int] = [.cpu: T_PCPU, .gpu: T_GPU, .ssd: T_SSD, .battery: T_BATT]
+        return .judge(ready: ready, parts: sensors.compactMapValues { sensor($0)?.level }, slowdown: thermal,
+                      memory: memPressure >= 4 ? .hot : memPressure >= 2 ? .warm : .normal, storage: diskLevel, batteryLow: batteryLow)
+    }
+    private static func kind(_ name: String) -> String {
+        switch name {
+        case "Efficiency": tr("CPU efficiency")
+        case "Performance": tr("CPU performance")
+        case "Super": tr("CPU super")
+        default: "CPU " + name.lowercased()
+        }
+    }
 }
 
 struct History {
     static let capacity = 90
-    var cpu: [Double] = [], gpu: [Double] = [], cpuTemp: [Double] = [], batteryTemp: [Double] = [], power: [Double] = []
-    var netIn: [Double] = [], netOut: [Double] = [], diskRead: [Double] = [], diskWrite: [Double] = []
+    var cpu: [Double] = [], slowCores: [Double] = [], fastCores: [Double] = [], gpu: [Double] = [], cpuTemp: [Double] = [], batteryTemp: [Double] = [], power: [Double] = []
+    var memory: [Double] = [], netIn: [Double] = [], netOut: [Double] = [], diskRead: [Double] = [], diskWrite: [Double] = []
+    private var times: [Double] = []      // seconds
 
     struct PortTraces { var input: [Double] = [], output: [Double] = [], read: [Double] = [], write: [Double] = [] }
     var ports: [UInt64: PortTraces] = [:]
 
     /// `sampled` says what was measured; the rest gets a gap (NaN) instead of an invented value.
     mutating func append(_ s: Snapshot, sampled: Int) {
+        times.append(Date().timeIntervalSinceReferenceDate)
+        if times.count > Self.capacity + 1 { times.removeFirst() }
         func push(_ list: inout [Double], _ value: Double?, _ need: Int) {
             list.append(sampled & need == 0 ? .nan : value ?? list.last { $0.isFinite } ?? 0)
             // One more than is visible, so the oldest point leaves the chart instead of vanishing.
             if list.count > Self.capacity + 1 { list.removeFirst() }
         }
         push(&cpu, s.cpu, S_CPU)
+        push(&slowCores, s.slowLoad, S_CPU)
+        push(&fastCores, s.fastLoad, S_CPU)
         push(&gpu, s.gpu, S_GPU)
         push(&cpuTemp, s.sensor(T_PCPU)?.now ?? s.sensor(T_SOC)?.now, S_TEMP_CPU | S_TEMPS)
         push(&batteryTemp, s.sensor(T_BATT)?.now, S_TEMPS | S_TEMP_BATT)
         push(&power, s.systemWatts, S_POWER)
+        push(&memory, s.memFraction, S_MEM)
         push(&netIn, s.netIn, S_NET)
         push(&netOut, s.netOut, S_NET)
         push(&diskRead, s.diskRead, S_DISK)
@@ -219,6 +276,17 @@ struct History {
             push(&ports[id, default: PortTraces()].read, port?.read ?? 0, S_PORTS)
             push(&ports[id, default: PortTraces()].write, port?.write ?? 0, S_PORTS)
         }
+    }
+}
+
+extension History {
+    /// Seconds from the left edge of a chart to now. It is not always the same: the menu bar alone is measured less often than a window.
+    var span: Double {
+        guard times.count > 1, let last = times.last else { return 0 }
+        let shown = times.suffix(Self.capacity), known = last - shown.first!
+        // The part that is still empty will fill at the pace of the last samples.
+        let pace = (last - times[max(0, times.count - 6)]) / Double(min(5, times.count - 1))
+        return known + Double(Self.capacity - shown.count) * pace
     }
 }
 

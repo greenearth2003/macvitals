@@ -57,7 +57,9 @@ struct GuideView: View {
     }
 
     private func prepare() {
-        if step == .heat { pages.open(.overview) }
+        guard step == .heat else { return }
+        UserDefaults.standard.set(OverviewView.Metric.heat.rawValue, forKey: OverviewView.Metric.key)
+        pages.open(.overview)
     }
     private func doIt() {
         switch step {

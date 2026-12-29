@@ -26,11 +26,13 @@ final class Feed: ObservableObject {
 @MainActor
 final class Pages: ObservableObject {
     enum Section: String, CaseIterable, Identifiable {
-        case overview = "Overview", battery = "Battery", ports = "Ports", processes = "Processes"
+        case overview = "Overview", compute = "Compute", storage = "Storage", battery = "Battery", ports = "Ports", processes = "Processes"
         var id: Self { self }
         var title: String {
             switch self {
             case .overview: tr("Overview")
+            case .compute: tr("Compute")
+            case .storage: tr("Storage")
             case .battery: tr("Battery")
             case .ports: tr("Ports")
             case .processes: tr("Processes")
@@ -39,6 +41,8 @@ final class Pages: ObservableObject {
         var icon: String {
             switch self {
             case .overview: "gauge.with.dots.needle.50percent"
+            case .compute: "cpu"
+            case .storage: "internaldrive"
             case .battery: "battery.75percent"
             case .ports: "cable.connector"
             case .processes: "list.bullet.rectangle"
@@ -150,6 +154,7 @@ final class Model: ObservableObject {
         latest = snapshot
         // Pages open with what was last known instead of nothing.
         if snapshot.ports == nil { (latest.ports, latest.airpods) = (before.ports, before.airpods) }
+        if snapshot.storage == nil { latest.storage = before.storage }
         if (sampled ?? 0) & S_PROCS == 0 { latest.processes = before.processes }
         if Self.demo {
             let names = ["Xcode", "Safari", "WindowServer", "Music", "kernel_task", "Mail", "Photos", "Finder", "Spotlight", "Terminal", "Notes", "Maps"]
@@ -206,7 +211,7 @@ final class Model: ObservableObject {
         for viewer in viewers {
             let shown: Int = switch viewer {
             case .main where Self.demo: S_ALL     // no gaps in the charts of the screenshots
-            case .main: S_ALL & ~(pages.measured.contains(.processes) ? 0 : S_PROCS) & ~(pages.measured.contains(.ports) ? 0 : S_PORTS)
+            case .main: S_ALL & ~(pages.measured.contains(.processes) ? 0 : S_PROCS) & ~(pages.measured.contains(.ports) ? 0 : S_PORTS) & ~(pages.measured.contains(.storage) ? 0 : S_STORAGE)
             case .menu: S_CPU | S_MEM | S_GPU | S_TEMP_CPU | S_THERMAL | S_BATTERY | S_PROCS
             case .floating: S_CPU | S_MEM | S_GPU | S_TEMP_CPU | S_THERMAL | S_BATTERY | S_NET | S_POWER
             case .pill: S_CPU | S_MEM | S_TEMP_CPU | S_THERMAL

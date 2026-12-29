@@ -17,8 +17,24 @@ static void check(bool ok, const char *what) {
 static void channels_are_told_apart(void) {
     check(channel_kind("GPU Energy", true) == CHANNEL_GPU, "the power of the GPU");
     check(!channel_kind("GPU SRAM Energy", true) && !channel_kind("PCPU Energy", true), "no other energy channel");
+    check(channel_kind("GPUPH", false) == CHANNEL_GPU_CLOCK && !channel_kind("BSTGPUPH", false) && !channel_kind("GPU_CLTM", false), "the clock speeds of the GPU");
     check(channel_kind("ECPU0", false) == CHANNEL_ECPU && channel_kind("PACC0_PCPU0", false) == CHANNEL_PCPU, "cores of a chip");
     check(channel_kind("DIE_1_PCPU1_CPU0", false) == CHANNEL_PCPU && !channel_kind("MCPU0", false), "cores of an Ultra, and none of the middle kind");
+}
+
+static void gpu_clocks_are_counted(void) {
+    check(gpu_state("OFF") == 0 && gpu_state("IDLE") == 0 && gpu_state("P1") == 1 && gpu_state("P12") == 12, "states of the GPU by their names");
+    memcpy(freq_gpu, (uint32_t[32]){0, 400000, 800000, 1600000}, sizeof freq_gpu);
+    list_gpu_clocks();
+    check(vitals.gpu_clocks == 3 && fabs(vitals.gpu_clock[2] - 1.6) < 1e-9, "the zero in the table is not a clock speed");
+    vitals.gpu = 0.9;
+    sum_up_gpu((double[64]){0});
+    check(vitals.gpu == 0.9, "without a report, the load of the registry stays");
+    sum_up_gpu((double[64]){50, 25, 0, 25});
+    check(vitals.gpu == 0.5, "the load is measured over the same time as the clock speeds");
+    check(vitals.gpu_off == 0.5 && vitals.gpu_share[0] == 0.25 && vitals.gpu_share[2] == 0.25 && fabs(vitals.gpu_ghz - 1.0) < 1e-9, "time at each clock speed, and the average while working");
+    sum_up_gpu((double[64]){100});
+    check(vitals.gpu_ghz == NONE && vitals.gpu_off == 1 && !vitals.gpu_share[2], "a GPU that is off has no clock speed");
 }
 
 static bool counts(const char *name) {
@@ -111,6 +127,7 @@ static void processes_are_followed(void) {
 
 int main(void) {
     channels_are_told_apart();
+    gpu_clocks_are_counted();
     interfaces_are_chosen();
     temperatures_fit_the_chip();
     processes_are_followed();

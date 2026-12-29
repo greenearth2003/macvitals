@@ -18,7 +18,7 @@ xcode-select -p && xcrun --find swiftc      # both succeed: building from source
 
 If the first or second check fails, MacVitals cannot run on this Mac: say so and stop. (`uname -m` prints `x86_64` in a terminal running under Rosetta; `sysctl -n hw.optional.arm64` prints `1` if the Mac has Apple silicon.)
 
-If `~/Applications/MacVitals.app` already exists, this is an update. Ask the user to quit MacVitals first.
+If `~/Applications/MacVitals.app` already exists, this is an update. From version 3.0.0 on, the user can do that alone: Settings, "Check for Updates…". Otherwise ask the user to quit MacVitals first.
 
 ## 2. Install, one of two ways
 
@@ -58,7 +58,7 @@ open ~/Applications/MacVitals.app
 
 - `command -v macvitals` finds nothing? Offer to add `~/.local/bin` to the path, and do it only if the user agrees: `echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zprofile`
 - Ask when the user started using this battery (usually when they bought the Mac). The wear estimate depends on it, and otherwise guesses from the age of the user account. Save it with `~/.local/bin/macvitals --battery --since YYYY-MM`.
-- Tell the user: the app also lives in the menu bar and stays there when its window is closed; the picture-in-picture button at the top right opens a floating window; the VI/EN button next to it switches between Vietnamese and English; Settings has "Open at login", °C or °F, and the temperature limits for heat alerts. On first launch a short guide opens; the user can skip it. After it, macOS asks whether MacVitals may send notifications; the user has to answer that themselves.
+- Tell the user: the app also lives in the menu bar and stays there when its window is closed; the picture-in-picture button at the top right opens a floating window; the VI/EN button next to it switches between Vietnamese and English; Settings has "Open at login", °C or °F, and the temperature limits for heat alerts, and "Check for Updates…", which is the only thing that goes online. On first launch a short guide opens; the user can skip it. After it, macOS asks whether MacVitals may send notifications; the user has to answer that themselves.
 
 ## If something goes wrong
 

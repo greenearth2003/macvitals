@@ -26,6 +26,60 @@ extension Color {
     static let critical = Color(red: 0.86, green: 0.24, blue: 0.24)
 }
 
+extension Condition.Level {
+    /// Blue is for data. Yellow and red only ever mean that something needs attention.
+    var color: Color {
+        switch self {
+        case .normal: .blue1
+        case .warm: .warning
+        case .hot: .critical
+        }
+    }
+}
+
+extension Condition {
+    var icon: String {
+        switch self {
+        case .measuring: "hourglass"
+        case .tooHot: "flame.fill"
+        case .fine: "checkmark.circle.fill"
+        case .batteryLow: "battery.25percent"
+        default: "exclamationmark.triangle.fill"
+        }
+    }
+    var color: Color {
+        switch self {
+        case .measuring: .ink2
+        case .fine: .good
+        case .tooHot, .storageFull, .batteryLow: .critical
+        default: .warning
+        }
+    }
+    var sentence: String {
+        switch self {
+        case .measuring: tr("Measuring…")
+        case .tooHot(let part): tr("%@ is too hot", part.name)
+        case .slowed: tr("Slowed down a lot to cool off")
+        case .slowedSlightly: tr("Slowed down a little to stay cool")
+        case .memoryShort: tr("Memory is running short")
+        case .storageFull: tr("Storage is almost full")
+        case .batteryLow: tr("The battery is almost empty")
+        case .gettingHot(let part): tr("%@ is getting hot", part.name)
+        case .fine: tr("Everything looks normal")
+        }
+    }
+}
+extension Condition.Part {
+    var name: String {
+        switch self {
+        case .cpu: "CPU"
+        case .gpu: "GPU"
+        case .ssd: "SSD"
+        case .battery: tr("Battery")
+        }
+    }
+}
+
 extension Animation {
     static let value = Animation.spring(duration: 0.5, bounce: 0.12)
     static let page = Animation.spring(duration: 0.38, bounce: 0.14)
@@ -76,6 +130,12 @@ enum Format {
     static func duration(_ minutes: Int) -> String { minutes >= 60 ? tr("%d h %d min", minutes / 60, minutes % 60) : tr("%d min", minutes) }
     /// To five minutes, for what is only an estimate.
     static func rough(_ minutes: Int) -> String { duration(max(5, (minutes + 2) / 5 * 5)) }
+    /// "3 min ago", to half a minute.
+    static func ago(_ seconds: Double) -> String {
+        let minutes = (seconds / 30).rounded() / 2
+        if minutes >= 60 { return tr("%@ ago", duration(Int(minutes))) }
+        return minutes < 0.5 ? " " : tr("%@ min ago", fmt(minutes == minutes.rounded() ? "%.0f" : "%.1f", minutes))
+    }
     static func month(_ d: Date) -> String {
         guard Language.isVietnamese else { return d.formatted(.dateTime.month(.abbreviated).year().locale(Language.locale)) }
         let c = Calendar(identifier: .gregorian).dateComponents([.month, .year], from: d)

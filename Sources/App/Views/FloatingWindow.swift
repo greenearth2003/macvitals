@@ -209,7 +209,7 @@ struct FloatingContent: View {
                 LevelIcon(level: hottest)
                 Text("CPU").font(.system(size: 11)).foregroundStyle(Color.ink2)
             }
-            LiveChart(label: tr("CPU temperature"), traces: [Trace(id: "CPU", color: .orange2, values: feed.history.cpuTemp)], tick: s.tick, top: 120) { Format.temp0($0) }
+            LiveChart(label: tr("CPU temperature"), traces: [Trace(id: "CPU", color: .blue1, values: feed.history.cpuTemp)], tick: s.tick, top: 120, times: false) { Format.temp0($0) }
                 .frame(height: 44)
             VStack(spacing: 6) {
                 MeterRow(name: "CPU", value: s.cpu, text: Format.percent(s.cpu))

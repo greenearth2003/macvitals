@@ -15,6 +15,7 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section { UpdateRow() }
             Picker(tr("Language"), selection: Binding(get: { language }, set: { $0.apply(); model.updateMenuTitle() })) {
                 Text(tr("Same as macOS")).tag(Language.system)
                 Text(verbatim: "English").tag(Language.en)
@@ -70,8 +71,82 @@ struct SettingsView: View {
             Text(tr("Leave it running and it records battery readings every 30 minutes, which improves the wear estimate. They stay on this Mac."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
-        .formStyle(.grouped).frame(width: 420)
+        .formStyle(.grouped).frame(width: 420, height: 600)
         .onAppear { if warn { alerts.askPermission() } }
+    }
+}
+
+/// The version in use, and a button that looks for a newer one.
+private struct UpdateRow: View {
+    @EnvironmentObject private var updater: Updater
+
+    var body: some View {
+        LabeledContent {
+            if updater.busy {
+                ProgressView().controlSize(.small)
+            } else if case .found = updater.state {
+                Button(tr("Update…")) { updater.asking = true }
+            } else {
+                Button(tr("Check for Updates…"), action: updater.check)
+            }
+        } label: {
+            Text(verbatim: "MacVitals \(updater.current)")
+            status.fixedSize(horizontal: false, vertical: true)
+        }
+        .alert(question, isPresented: $updater.asking) {
+            Button(tr("Update Now"), action: updater.install).keyboardShortcut(.defaultAction)
+            Button(tr("Not Now"), role: .cancel) {}
+        } message: {
+            Text(tr("You have version %@. The new one is downloaded from GitHub and checked, then MacVitals opens again. Your settings and battery history stay.", "\(updater.current)")
+                 + (updater.tool == nil ? "" : " " + tr("The terminal tool is updated too.")))
+        }
+        .onDisappear { updater.asking = false }
+    }
+
+    private var question: String {
+        if case .found(let version) = updater.state { return tr("Update MacVitals to version %@?", "\(version)") }
+        return ""
+    }
+    @ViewBuilder private var status: some View {
+        switch updater.state {
+        case .idle: Text(tr("Goes online only when you click"))
+        case .checking: Text(tr("Checking…"))
+        case .latest: Label { Text(tr("This is the latest version")) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.good) }
+        case .found(let version):
+            Text(tr("Version %@ is available", "\(version)"))
+            Link(tr("What is new?"), destination: Releases.page.appendingPathComponent("tag/v\(version)")).foregroundStyle(Color.blue1)
+        case .installing(let version): Text(tr("Installing version %@…", "\(version)"))
+        case .failed(let problem):
+            Text(message(problem)).foregroundStyle(Color.critical)
+            if ![.unreachable, .notOpened].contains(problem) {
+                Link(tr("How to install it yourself"), destination: URL(string: "https://github.com/greenearth2003/macvitals#install")!).foregroundStyle(Color.blue1)
+            }
+        }
+    }
+    private func message(_ problem: UpdateProblem) -> String {
+        switch problem {
+        case .unreachable: tr("Could not reach GitHub. Check your connection and try again.")
+        case .locked: tr("MacVitals may not change the folder that it is in.")
+        case .damaged: tr("The download did not pass its check, so nothing was changed.")
+        case .needsNewerMacOS(let version): tr("The new version needs macOS %@ or later. Nothing was changed.", version)
+        case .notReplaced: tr("The new version could not be put in place. The one you have is still there.")
+        case .notOpened: tr("macOS did not open the new version, so the one you have was put back.")
+        }
+    }
+}
+
+/// "Check for Updates…" in the MacVitals menu. The answer appears in Settings.
+struct UpdateCommands: Commands {
+    let updater: Updater
+    @Environment(\.openSettings) private var openSettings
+    @ObservedObject private var language = LanguageChange.shared
+    var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            Button(tr("Check for Updates…")) {
+                openSettings()
+                updater.check()
+            }
+        }
     }
 }
 

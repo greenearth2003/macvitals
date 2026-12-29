@@ -2,23 +2,26 @@
 
 # MacVitals
 
-Temperature, CPU, GPU, memory, network, disk, power and USB-C ports for Apple silicon Macs, plus an estimate of how fast the battery is wearing out. A native app and a terminal tool, both **without an administrator password**, so they also run on a Mac managed by your company.
+Temperature, CPU, GPU, memory, network, storage, power and USB-C ports for Apple silicon Macs, plus an estimate of how fast the battery is wearing out. A native app and a terminal tool, both **without an administrator password**, so they also run on a Mac managed by your company.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
-  <img alt="Overview: temperature of each part, load, power, memory, network and disk" src="docs/images/overview-light.png">
+  <img alt="Overview: a sentence that says how the Mac is doing, eight cards, and the details of the chosen one" src="docs/images/overview-light.png">
 </picture>
 
 ## Highlights
 
-- **Light on your Mac.** 0.3% of one CPU core in the menu bar, about 1.5% with the full window open, roughly 45 to 75 MB of memory and an app of just over 1 MB.
+- **Says it in one sentence.** The overview opens with "Everything looks normal", or names what needs attention. Color works the same way: blue is data, and yellow or red asks for attention.
+- **Light on your Mac.** About 0.5% of one CPU core in the menu bar, about 1.5% with the full window open, roughly 45 to 75 MB of memory and an app of 1.5 MB.
 - **Uses only what it shows.** Each view measures just the numbers on screen. Close the window or shrink it, and MacVitals does less work by itself. [How that works](#light-on-your-mac)
 - **Sees what is plugged in.** A drawing of your own MacBook with every port in its real place. Click one to see which device it holds, how many watts go in or out, and how fast it reads and writes. An iPhone, iPad or AirPods also show their model, battery and roughly when they will be full.
 - **Knows how your battery ages.** Capacity left, what wore it out, and a forecast for the coming years with a best and a worst case.
 - **Shows where the power comes from.** Battery, charger with the battery idle, or both at once.
+- **Looks after your SSD.** How much room is left and what takes it up, how fast the drive reads and writes, and how much of its life is used.
 - **Warns you about heat.** You set the limits for the CPU and the battery, and the alert names the busiest process.
 - **Stays out of the way.** A menu bar item, and a floating window that shrinks to a small pill.
-- **No administrator password, no network connections.** Your readings stay on your Mac.
+- **Updates itself when you say so.** One click in Settings looks for a new version and installs it if you agree.
+- **No administrator password, no tracking.** Your readings stay on your Mac. MacVitals goes online only when you click "Check for Updates".
 - **Shows you around.** A short interactive guide on the first launch, which you can skip.
 - **English and Vietnamese, °C and °F, light and dark.**
 
@@ -28,11 +31,12 @@ A monitor should not be what keeps your Mac busy. MacVitals changes how much it 
 
 | On screen | What it measures | How often | CPU, share of one core |
 |---|---|---|---|
-| Menu bar only | CPU temperature and load | 5 seconds | **0.4%** |
+| Menu bar only | CPU temperature and load | 5 seconds | **0.4–0.5%** |
 | Floating window, compact | CPU temperature and load, memory, throttling | 2 seconds | **0.5%** |
 | Floating window, full | the above, plus GPU, network, power and battery | 2 seconds | **0.7%** |
-| Overview or Battery page | everything except ports and the list of processes | 2 seconds | **about 1.5%** |
-| Ports page | the above, plus the ports | 2 seconds | **about 1.5%** |
+| Overview, Compute or Battery page | everything except ports, the state of the SSD and the list of processes | 2 seconds | **about 1.5%** |
+| Storage page | the above, plus what fills the SSD; its wear once a minute | 2 seconds | **about 1.5%** |
+| Ports page | as the overview, plus the ports | 2 seconds | **about 1.5%** |
 | Processes page | everything except ports | 2 seconds; processes of the system every 10 | **about 2–4%**, more on a busy Mac |
 
 Heat alerts add one reading, the battery temperature. With the menu bar set to show only the icon, MacVitals wakes every 10 seconds for those alerts and measures nothing else.
@@ -43,7 +47,7 @@ Heat alerts add one reading, the battery temperature. With the menu bar set to s
 - **Smooth without the cost.** Core Animation moves the charts, rings and digits outside the app. Animations stop with Reduce Motion or Low Power Mode.
 - **Kind to the battery.** Loose timers let macOS wake the processor once for several apps.
 
-Measured on a MacBook Air M4 with the default 2 second interval, including the helper that lists processes. You can also choose 1 or 5 seconds in Settings.
+Measured on a MacBook Air M4, and the menu bar and the Overview, Compute and Storage pages also on a MacBook Air M5, with the default 2 second interval, including the helper that lists processes. You can also choose 1 or 5 seconds in Settings.
 
 ## Install
 
@@ -91,21 +95,35 @@ The app is in `~/Applications`, the terminal tool in `~/.local/bin`. If your she
 echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zprofile
 ```
 
-To update, repeat the install. To remove it, quit MacVitals and run `rm -r ~/Applications/MacVitals.app ~/.local/bin/macvitals`.
+To update, click "Check for Updates…" in Settings, or repeat the install. The button came with version 3.0.0; from an older version, repeat the install once. To remove it, quit MacVitals and run `rm -r ~/Applications/MacVitals.app ~/.local/bin/macvitals`.
 
 ## The app
 
-- **Overview**: how hot each part is and how close to its limit, load per core, clock speeds, throttling, memory, network, disk and system power. Efficient cores are green and fast ones blue; any core turns yellow above 50% load, orange above 80% and red above 95%.
+- **Overview**: one sentence on how the Mac is doing, and a card each for temperature, CPU, GPU, memory, battery, system power, network and storage. Click a card for its details and the last few minutes.
+- **Compute**: load over time and per core, clock speeds, temperature of each kind of core, and what the GPU is doing. macOS reports the GPU as a whole, not core by core. Efficient cores are green and fast ones blue; any core turns yellow above 50% load, orange above 80% and red above 95%.
+- **Storage**: free space, what fills the drive and what macOS can clear by itself, reading and writing speed, and the wear that the SSD reports about itself: life left, spare cells and the data written since it was new.
 - **Where the power comes from**: battery, charger alone with the battery idle, charger while charging, or charger and battery together when the Mac needs more than the charger gives.
 - **Heat alerts**: a notification when the CPU stays above 90 °C or the battery above 45 °C for 10 seconds, naming the process that uses the most CPU. Set your own limits, or turn it off, in Settings. The menu bar icon becomes a flame for as long as it is too hot. macOS asks for permission once; if you miss the question, click the crossed-out bell at the top right of the window.
 - **Battery**: capacity left, what it was lost to, and where it is heading.
 - **Ports**: MagSafe, USB-C 1, USB-C 2 and so on, and HDMI if your Mac has it. The drawing at the top shows the sides of your Mac with each port in its place; there is one for the MacBook Air, the MacBook Pro and the MacBook Neo, and other Macs get a plain panel. Ports in use are chosen by themselves. Click a port to see only that one, hold ⌘ and click to see several. Each gets a card that names what is plugged in (drive, display, hub, phone, keyboard and so on) with its maker, link speed or resolution, and shows the power through the port and the data read and written. An iPhone or iPad that trusts this Mac shows its exact model, battery and time until full. AirPods show the battery of each bud and the case, over Bluetooth.
 - **Processes**: the busiest ones, by CPU or memory, with a filter.
+- **Pages** are also in the View menu, with ⌘1 to ⌘6.
 - **Guide**: opens by itself the first time, and asks you to click things in the real window. Skip it with Esc; the Help menu brings it back.
 - **Floating window**: the key numbers above your other apps, on every Space and over full-screen apps. Double-click to switch between the full and the compact size, drag it anywhere, press ⇧⌘F in MacVitals to show or hide it.
 - **Light and dark**: follows macOS, or switch with the sun and moon button at the top right.
 - **English and Vietnamese**, **°C and °F**: the VI/EN button at the top right changes the language, Settings has both.
+- **Updates**: Settings shows your version and has the "Check for Updates…" button; it is in the MacVitals menu too. The app replaces itself, and the terminal tool if it is in `~/.local/bin`, after checking the download. If anything is wrong with it, the version you have stays.
 - **Menu bar**: temperature and CPU at a glance. It stays when you close the window. Settings can change what it shows and open MacVitals at login.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/compute-dark.png">
+  <img alt="Compute page: load of the CPU over time and per core, load and clock speeds of the GPU, and details" src="docs/images/compute-light.png">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/storage-dark.png">
+  <img alt="Storage page: free space and what fills the drive, the wear of the SSD, and reading and writing speed" src="docs/images/storage-light.png">
+</picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/ports-dark.png">
@@ -145,40 +163,48 @@ The date the battery entered service matters a lot. MacVitals guesses it from wh
   <img alt="Battery page: capacity left, projection with a range, and what heat does to it" src="docs/images/battery-light.png">
 </picture>
 
+This picture was taken with version 2 on a MacBook Air M4 whose battery was 1.6 years old.
+
 ## Good to know
 
 - **Sensors are undocumented.** Temperatures come from the SMC with a table of keys per chip. Only the plain M4 and M5 (not Pro or Max), and the CPU temperatures of a MacBook Air M2, have been checked against a real machine. The table is based on the one in the [Stats](https://github.com/exelban/stats) project ([notice](THIRD_PARTY_NOTICES.md)). On chips with three kinds of cores, the clock speed of the middle kind is not shown. If yours look wrong, open an issue with the output of `macvitals --sensors`.
 - **Ports are undocumented too.** The page was checked on a MacBook Air M4 with a MagSafe charger, a USB hub and a display. Data rates count USB traffic and followed a USB 2.0 test load on the right port; a fast drive, Thunderbolt devices and other Macs have not been tested. HDMI is recognised from how other Macs describe it, and shows the display but no power or data rate. The headphone jack and the SD card slot are drawn but not measured. The picture for a display travels separately and is not counted.
 - **CPU power in watts is missing** because macOS gives it only to administrators. System power is shown instead.
 - **Batteries of other devices.** An iPhone or iPad is asked over the cable, once a minute and only while the Ports page is open, through a private macOS framework that a macOS update may change. AirPods never report their battery over a cable, so that comes from what macOS knows over Bluetooth: each bud while it is connected to this Mac, and the case only while its lid is open with a bud inside. The time until full is an estimate from the charging current (iPhone, iPad) or from how fast the level rises (AirPods), and does not know when the device pauses, for example at 80%. Checked with an iPhone XS Max from 54% to 62% and with AirPods Pro that were not charging.
-- **Privacy.** MacVitals makes no network connections. It never pairs with a device, and it does not store anything it reads from one. Battery readings stay in `~/Library/Application Support/macvitals`.
+- **Updates.** A download has to match the checksums of its release, have an intact signature, and be the version it says it is. The checksums come from GitHub as well, and releases are not signed with a key of their own, so this trusts GitHub just as the install commands above do.
+- **SSD wear** is what the drive counts about itself, read through a macOS library that Apple does not document. Checked on a MacBook Air M5.
+- **Privacy.** MacVitals goes online only when you click "Check for Updates…" or "Update Now". It then asks GitHub for the latest version and downloads it, and sends nothing about you or your Mac beyond what every download does, such as your address on the internet. It never pairs with a device, and it does not store anything it reads from one. Battery readings stay in `~/Library/Application Support/macvitals`.
 
 ## Tiếng Việt
 
 <img alt="Giao diện tiếng Việt" src="docs/images/overview-vi.png">
 
-MacVitals theo dõi nhiệt độ (°C hoặc °F), CPU, GPU, RAM, mạng, ổ đĩa, điện năng, các cổng USB-C và ước tính tốc độ chai pin cho máy Mac dùng chip Apple. Không cần mật khẩu quản trị, nên chạy được cả trên máy do công ty quản lý.
+MacVitals theo dõi nhiệt độ (°C hoặc °F), CPU, GPU, RAM, mạng, bộ nhớ trong, điện năng, các cổng USB-C và ước tính tốc độ chai pin cho máy Mac dùng chip Apple. Không cần mật khẩu quản trị, nên chạy được cả trên máy do công ty quản lý.
 
 ### Điểm nổi bật
 
-- **Rất nhẹ máy.** Chỉ tốn khoảng 0,3% một nhân CPU khi nằm trên thanh menu, 1,5% khi mở cửa sổ chính, khoảng 45 đến 75 MB RAM, app chỉ nặng hơn 1 MB.
+- **Nói gọn trong một câu.** Mở app là thấy ngay "Mọi thứ đều bình thường", hoặc biết cái gì đang cần để ý. Màu xanh là số liệu, vàng và đỏ chỉ để cảnh báo.
+- **Rất nhẹ máy.** Chỉ tốn khoảng 0,5% một nhân CPU khi nằm trên thanh menu, 1,5% khi mở cửa sổ chính, khoảng 45 đến 75 MB RAM, app chỉ nặng 1,5 MB.
 - **Hiện gì đo nấy.** Mỗi chế độ chỉ đo những số đang hiển thị. Đóng hoặc thu nhỏ cửa sổ là app tự giảm việc, không chiếm tài nguyên vô ích.
 - **Tự trả lại RAM.** Trang nào một phút không mở tới thì app trả lại bộ nhớ của trang đó, và trả ngay khi macOS báo thiếu RAM.
 - **Biết đang cắm gì.** Hình vẽ đúng dòng MacBook của bạn, cổng nào nằm đúng chỗ cổng đó. Bấm vào cổng để xem đang cắm thiết bị gì, nguồn vào hay nguồn ra bao nhiêu watt, đọc và ghi nhanh cỡ nào. iPhone, iPad và AirPods còn hiện đúng tên máy, mức pin và ước tính bao lâu nữa thì đầy.
 - **Biết pin chai ra sao.** Dung lượng còn lại, chai vì đâu, và dự báo cho các năm tới.
 - **Biết máy đang lấy điện từ đâu.** Từ pin, thẳng từ bộ sạc để pin nghỉ, hay từ cả hai.
+- **Theo dõi bộ nhớ trong.** Còn trống bao nhiêu, thứ gì đang chiếm chỗ, đọc và ghi nhanh cỡ nào, SSD đã mòn đến đâu.
 - **Cảnh báo khi nóng.** Bạn tự đặt ngưỡng cho CPU và pin, thông báo kèm tên ứng dụng đang chạy nặng nhất.
 - **Gọn gàng.** Nằm trên thanh menu, hoặc trong cửa sổ nổi thu nhỏ được.
 - **Có hướng dẫn lần đầu mở app.** Bấm thử ngay trên cửa sổ thật, bỏ qua lúc nào cũng được, xem lại trong menu Trợ giúp.
-- **Không cần mật khẩu quản trị, không kết nối mạng.** Số liệu chỉ nằm trên máy bạn.
+- **Tự cập nhật khi bạn đồng ý.** Bấm "Kiểm tra bản cập nhật…" trong Cài đặt; có bản mới thì app hỏi rồi mới cài.
+- **Không cần mật khẩu quản trị, không theo dõi bạn.** Số liệu chỉ nằm trên máy bạn. App chỉ kết nối mạng khi bạn bấm kiểm tra bản cập nhật.
 
 | Đang hiển thị | App đo những gì | Bao lâu một lần | CPU (một nhân) |
 |---|---|---|---|
-| Chỉ thanh menu | Nhiệt độ và mức dùng CPU | 5 giây | **0,4%** |
+| Chỉ thanh menu | Nhiệt độ và mức dùng CPU | 5 giây | **0,4–0,5%** |
 | Cửa sổ nổi thu gọn | Thêm RAM và tình trạng giảm tốc | 2 giây | **0,5%** |
 | Cửa sổ nổi đầy đủ | Thêm GPU, mạng, điện năng và pin | 2 giây | **0,7%** |
-| Trang Tổng quan hoặc Pin | Tất cả, trừ các cổng và danh sách ứng dụng | 2 giây | **khoảng 1,5%** |
-| Trang Cổng kết nối | Như trên, thêm các cổng | 2 giây | **khoảng 1,5%** |
+| Trang Tổng quan, Hiệu năng hoặc Pin | Tất cả, trừ các cổng, tình trạng SSD và danh sách ứng dụng | 2 giây | **khoảng 1,5%** |
+| Trang Bộ nhớ trong | Như trên, thêm thứ đang chiếm chỗ; độ mòn SSD mỗi phút một lần | 2 giây | **khoảng 1,5%** |
+| Trang Cổng kết nối | Như trang Tổng quan, thêm các cổng | 2 giây | **khoảng 1,5%** |
 | Trang Ứng dụng | Tất cả, trừ các cổng | 2 giây; tiến trình hệ thống 10 giây | **khoảng 2–4%**, máy càng bận càng cao |
 
 ### Cài đặt và sử dụng
@@ -186,6 +212,8 @@ MacVitals theo dõi nhiệt độ (°C hoặc °F), CPU, GPU, RAM, mạng, ổ �
 **Đổi sang tiếng Việt:** bấm nút **VI** ở góc trên bên phải cửa sổ. Trong Cài đặt có thể chọn ngôn ngữ, đơn vị °C hoặc °F và ngưỡng cảnh báo nhiệt.
 
 **Cài nhanh:** mở Terminal, dán khối lệnh ở mục [Quick: ready-made](#quick-ready-made). Lệnh sẽ tải bản mới nhất, kiểm tra, cài đặt rồi mở ứng dụng. Không nên tải file zip bằng trình duyệt, vì macOS sẽ chặn ứng dụng chưa được Apple công chứng.
+
+**Cập nhật:** bấm **Kiểm tra bản cập nhật…** trong Cài đặt. Nút này có từ bản 3.0.0; đang dùng bản cũ hơn thì chạy lại lệnh cài nhanh một lần.
 
 **Nhờ AI Agent cài:** dán câu lệnh ở mục [Let an AI agent do it](#let-an-ai-agent-do-it) vào AI Agent bạn đang dùng.
 

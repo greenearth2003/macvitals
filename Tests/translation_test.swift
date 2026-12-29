@@ -15,6 +15,7 @@ struct TranslationTest {
     static func main() {
         let folder = URL(fileURLWithPath: CommandLine.arguments[1]), file = URL(fileURLWithPath: CommandLine.arguments[2])
         let words = NSDictionary(contentsOf: file) as? [String: String] ?? [:]
+        let lines = matches(#"(?m)^"((?:[^"\\]|\\.)*)"\s*="#, in: (try? String(contentsOf: file, encoding: .utf8)) ?? "").map { $0[1] }
         let sources = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)!.compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
         var used: Set<String> = [], problems: [String] = []
         let string = #""((?:[^"\\\n]|\\.)*)""#
@@ -26,6 +27,7 @@ struct TranslationTest {
                 problems.append("not translated in \(source.lastPathComponent): \(match[1])")
             }
         }
+        problems += Dictionary(grouping: lines) { $0 }.filter { $0.value.count > 1 }.map { "translated twice: \($0.key)" }
         problems += used.subtracting(words.keys).map { "no translation: \($0)" }
         problems += Set(words.keys).subtracting(used).map { "no longer used: \($0)" }
         problems += words.filter { values($0.key) != values($0.value) }.map { "different values: \($0.key)" }

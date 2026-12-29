@@ -14,6 +14,8 @@ struct MacVitalsApp: App {
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1120, height: 850)
         .commands {
+            UpdateCommands(updater: delegate.updater)
+            PageCommands(pages: delegate.model.pages)
             FloatingCommands(floating: delegate.floating)
             GuideCommands(guide: delegate.guide)
         }
@@ -25,7 +27,7 @@ struct MacVitalsApp: App {
         }
         .menuBarExtraStyle(.window)
 
-        Settings { SettingsView().environmentObject(delegate.model).environmentObject(delegate.model.alerts).environmentObject(delegate.floating).followsPreferences() }
+        Settings { SettingsView().environmentObject(delegate.updater).environmentObject(delegate.model).environmentObject(delegate.model.alerts).environmentObject(delegate.floating).followsPreferences() }
     }
 }
 

@@ -158,7 +158,21 @@ static void rates_are_right(void) {
     check(ports[late].out_w == NONE && ports[late].in == NONE, "a new port starts without readings, not with zeros");
 }
 
+static void names_cannot_command_the_terminal(void) {
+    const struct { const char *raw, *clean; } cases[] = {
+        {"\033]0;hello\007Drive", " ]0;hello Drive"}, {"a\nb\rc\td\177", "a b c d "}, {"\302\2332J", "  2J"}, {"Loa Bluetooth của Minh é", "Loa Bluetooth của Minh é"}, {"\302\240x\302", "\302\240x\302"},
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
+        char s[64];
+        CFDataRef raw = CFDataCreate(NULL, (const UInt8 *)cases[i].raw, (CFIndex)strlen(cases[i].raw));
+        copy_text(raw, s, sizeof s);
+        CFRelease(raw);
+        check(!strcmp(s, cases[i].clean), "a name without control characters");
+    }
+}
+
 int main(void) {
+    names_cannot_command_the_terminal();
     devices_follow_their_hub();
     rates_are_right();
     ports_are_numbered_from_one();

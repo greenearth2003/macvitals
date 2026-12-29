@@ -3,7 +3,7 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = Model()
-    let guide = Guide()
+    let guide = Guide(), updater = Updater()
     lazy var floating = FloatingWindow(model: model)
     private var started = false
 

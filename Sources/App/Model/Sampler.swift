@@ -8,6 +8,8 @@ final class Sampler: @unchecked Sendable {
     private var tick = 0
     private var last = 0.0, measured = [Double](repeating: 0, count: 16)     // when, by the bit of each S_ value
 
+    private var clearable: Double?, clearableAt = 0.0
+
     /// What to measure, and how often. Smaller views need less, so they cost less.
     struct Demand: Equatable { var what = S_CPU | S_TEMP_CPU, seconds = 5.0 }
     private static let portsBit = S_PORTS.trailingZeroBitCount
@@ -108,6 +110,12 @@ final class Sampler: @unchecked Sendable {
         s.cpu = v.cpu
         s.load = [v.load.0, v.load.1, v.load.2]
         (s.slowGHz, s.fastGHz) = (some(v.ghz_e), some(v.ghz_p))
+        (s.slowTopGHz, s.fastTopGHz) = (some(v.max_e), some(v.max_p))
+        (s.gpuCores, s.gpuGHz, s.gpuMemory) = (v.gpu_cores > 0 ? Int(v.gpu_cores) : nil, some(v.gpu_ghz), some(v.gpu_mem))
+        // Some chips list a clock speed twice, or out of order. A tenth of a GHz apart is as fine as anyone needs.
+        s.gpuClocks = Dictionary(grouping: 0..<v.gpu_clocks) { Int((vitals_gpu_clock($0) * 10).rounded()) }.sorted { $0.key < $1.key }
+            .map { (ghz: $0.value.map(vitals_gpu_clock).max()!, share: $0.value.map(vitals_gpu_share).reduce(0, +)) }
+        s.gpuOff = v.gpu_off
         (s.gpu, s.gpuWatts, s.systemWatts) = (some(v.gpu), some(v.gpu_w), some(v.sys_w))
         (s.memTotal, s.memApp, s.memWired, s.memCompressed) = (max(v.mem_total, 1), v.mem_app, v.mem_wired, v.mem_comp)
         (s.swap, s.memPressure) = (v.swap_used, Int(v.mem_pressure))
@@ -124,6 +132,7 @@ final class Sampler: @unchecked Sendable {
                 SensorReading(id: i, name: String(cString: c.name), now: some(c.now), max: some(c.max), warn: c.warn, crit: c.crit, stale: c.stale)
             }
         }
+        if demand.what & S_STORAGE != 0 { s.storage = readStorage() }
         if demand.what & S_PORTS != 0 { (s.ports, s.airpods) = (Self.readPorts(), Self.readAirPods()) }
         if demand.what & S_PROCS != 0 { s.processes = withUnsafeBytes(of: &procs) { raw in
             let list = raw.bindMemory(to: Proc.self)
@@ -132,6 +141,20 @@ final class Sampler: @unchecked Sendable {
             }
         } }
         return s
+    }
+
+    /// Asking what macOS could clear away takes 5 ms, so once a minute is enough.
+    private func readStorage() -> StorageReading {
+        func some(_ v: Double) -> Double? { v < 0 ? nil : v }
+        if clearable == nil || last - clearableAt > 60 {
+            var drive = URL(fileURLWithPath: "/System/Volumes/Data")
+            drive.removeAllCachedResourceValues()
+            let found = try? drive.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
+            clearable = max(0, Double(found?.volumeAvailableCapacityForImportantUsage ?? 0) - Double(found?.volumeAvailableCapacity ?? 0))
+            clearableAt = last
+        }
+        return StorageReading(files: storage.files, system: storage.system, swap: storage.swap, clearable: clearable ?? 0,
+                              life: some(storage.life), spare: some(storage.spare), written: some(storage.written), read: some(storage.read))
     }
 
     // C arrays arrive as tuples.

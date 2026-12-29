@@ -224,6 +224,7 @@ static void draw_gpu(int x, int y, int w, int h) {
     text(x + w - 9, y + 1, DEF, false, "%s", num(vitals.gpu_w, "%4.1f W", b));
     text(x + 2, y + 2, DIM, false, "System");
     text(x + 10, y + 2, DEF, true, "%s", num(vitals.sys_w, "%.1f W", b));
+    if (vitals.gpu_ghz > 0) text(x + w - 19, y + 2, DIM, false, "GPU at %.2f GHz", vitals.gpu_ghz);
     battery_text(batt, sizeof batt);
     text(x + 2, y + 3, DIM, false, "Battery");
     if (wear.present && w >= 60) text(x + w - 26, y + 3, DIM, false, "health %.0f%%  %d cycles", wear.health[WEAR_LIKELY] * 100, wear.cycles);

@@ -213,9 +213,9 @@ private struct PortCard: View {
 
     private func data(_ read: Double, _ write: Double) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Legend(items: [(tr("Read"), .blue1, Format.rate(read)), (tr("Write"), .orange2, Format.rate(write))]).frame(height: 18)
+            Legend(items: [(tr("Read"), .blue1, Format.rate(read)), (tr("Write"), .aqua3, Format.rate(write))]).frame(height: 18)
                 .help(tr("Read: into the Mac. Write: out of the Mac. The picture for a display travels separately and is not counted."))
-            LiveChart(label: tr("Data"), traces: [Trace(id: tr("Read"), color: .blue1, values: traces.read), Trace(id: tr("Write"), color: .orange2, values: traces.write)],
+            LiveChart(label: tr("Data"), traces: [Trace(id: tr("Read"), color: .blue1, values: traces.read), Trace(id: tr("Write"), color: .aqua3, values: traces.write)],
                       tick: tick, floor: 65536, format: Format.rate)
             if port.devices.contains(where: { $0.kind == DEVICE_DISPLAY }) {
                 Text(tr("Not counting the picture for the display")).font(.system(size: 11)).foregroundStyle(Color.ink2).lineLimit(1).minimumScaleFactor(0.85)
