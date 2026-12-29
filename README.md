@@ -55,19 +55,13 @@ You need Apple silicon (any M-series chip, or a MacBook Neo) and macOS 14 or lat
 
 ### Quick: ready-made
 
-Paste this into Terminal. It downloads the latest release, checks it, installs it and opens the app.
+Paste this into Terminal. It downloads the latest release, checks it, installs it and opens the app. Run it again to update.
 
 ```sh
-cd "$(mktemp -d)" &&
-curl -fsSL --remote-name-all https://github.com/greenearth2003/macvitals/releases/latest/download/{MacVitals-arm64.zip,macvitals-cli-arm64.tar.gz,SHA256SUMS} &&
-shasum -a 256 -c SHA256SUMS &&
-mkdir -p ~/Applications ~/.local/bin &&
-ditto -xk MacVitals-arm64.zip ~/Applications &&
-tar -xzf macvitals-cli-arm64.tar.gz -C ~/.local/bin macvitals &&
-open ~/Applications/MacVitals.app
+curl -fsSL https://raw.githubusercontent.com/greenearth2003/macvitals/main/install.sh | sh
 ```
 
-The release is not notarized by Apple. If you download the zip with a browser instead, macOS will block the app; use the commands above or build it yourself.
+You can [read the script](install.sh) first. The release is not notarized by Apple. If you download the zip with a browser instead, macOS will block the app; use the command above or build it yourself.
 
 ### From source
 
@@ -211,7 +205,7 @@ MacVitals theo dõi nhiệt độ (°C hoặc °F), CPU, GPU, RAM, mạng, bộ 
 
 **Đổi sang tiếng Việt:** bấm nút **VI** ở góc trên bên phải cửa sổ. Trong Cài đặt có thể chọn ngôn ngữ, đơn vị °C hoặc °F và ngưỡng cảnh báo nhiệt.
 
-**Cài nhanh:** mở Terminal, dán khối lệnh ở mục [Quick: ready-made](#quick-ready-made). Lệnh sẽ tải bản mới nhất, kiểm tra, cài đặt rồi mở ứng dụng. Không nên tải file zip bằng trình duyệt, vì macOS sẽ chặn ứng dụng chưa được Apple công chứng.
+**Cài nhanh:** mở Terminal, dán một dòng lệnh ở mục [Quick: ready-made](#quick-ready-made). Lệnh sẽ tải bản mới nhất, kiểm tra, cài đặt rồi mở ứng dụng. Không nên tải file zip bằng trình duyệt, vì macOS sẽ chặn ứng dụng chưa được Apple công chứng.
 
 **Cập nhật:** bấm **Kiểm tra bản cập nhật…** trong Cài đặt. Nút này có từ bản 3.0.0; đang dùng bản cũ hơn thì chạy lại lệnh cài nhanh một lần.
 

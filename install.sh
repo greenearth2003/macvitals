@@ -2,7 +2,7 @@
 # Installs or updates MacVitals.app in ~/Applications and the macvitals command in ~/.local/bin.
 # Everything stays inside the home folder, so it needs no administrator password.
 #
-#   curl -fsSL https://github.com/greenearth2003/macvitals/releases/latest/download/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/greenearth2003/macvitals/main/install.sh | sh
 #
 # Set MACVITALS_VERSION, for example to v2.2.1, to install that release instead of the latest.
 set -eu
@@ -38,7 +38,7 @@ main() {
 
     echo "Downloading MacVitals ($version)"
     for file in MacVitals-arm64.zip macvitals-cli-arm64.tar.gz SHA256SUMS; do
-        curl -fsSL --proto '=https' --tlsv1.2 -o "$file" "$url/$file" || fail "could not download $url/$file"
+        curl -fsSL --retry 3 --retry-all-errors --proto '=https' --tlsv1.2 -o "$file" "$url/$file" || fail "could not download $url/$file"
     done
     shasum -a 256 -c SHA256SUMS || fail "a checksum does not match, nothing was installed"
 
