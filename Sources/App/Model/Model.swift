@@ -22,7 +22,7 @@ final class Feed: ObservableObject {
 }
 
 /// The pages of the main window. A page is built when the pointer reaches its tab, before the click, and then kept:
-/// switching only fades it in. Hidden pages get no new data, so they cost nothing.
+/// switching only fades it in. Hidden pages get no new data, so they take memory and nothing else, and after a minute not even that.
 @MainActor
 final class Pages: ObservableObject {
     enum Section: String, CaseIterable, Identifiable {
@@ -51,7 +51,8 @@ final class Pages: ObservableObject {
     /// The page under the pointer. It is measured too, so that it opens with fresh numbers.
     private(set) var next: Section?
     private let feeds = Dictionary(uniqueKeysWithValues: Section.allCases.map { ($0, Feed()) })
-    fileprivate var changed: () -> Void = {}
+    fileprivate var changed: () -> Void = {}, released: () -> Void = {}
+    private var tidying: DispatchWorkItem?
 
     func feed(_ page: Section) -> Feed { feeds[page]! }
     var measured: Set<Section> { Set([current, next].compactMap { $0 }) }
@@ -65,6 +66,7 @@ final class Pages: ObservableObject {
         current = page
         next = nil
         changed()
+        tidyLater()
     }
     func prepare(_ page: Section?) {
         let page = page == current ? nil : page
@@ -72,11 +74,20 @@ final class Pages: ObservableObject {
         next = page
         if let page { built.insert(page) }
         changed()
+        tidyLater()
     }
     /// Lets go of the hidden pages: they would slow down resizing, and a closed window needs none.
     func keepOnlyCurrent() {
         if built != [current] { built = [current] }
         if next != nil { next = nil; changed() }
+        released()
+    }
+    /// Someone who goes back and forth gets every page at once. Someone who stays on one gets the memory of the others back.
+    private func tidyLater() {
+        tidying?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.keepOnlyCurrent() }
+        tidying = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 60, execute: work)
     }
 }
 
@@ -106,6 +117,7 @@ final class Model: ObservableObject {
     private var titleChanged = Date.distantPast
     private let sampler = Sampler()
     private var icons: [Int32: NSImage?] = [:]
+    private let shortage = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
     /// Replaces process names in screenshots, so they never show what is running on this Mac.
     static let demo = CommandLine.arguments.contains("--snapshot")
 
@@ -117,6 +129,9 @@ final class Model: ObservableObject {
         if let data = IORegistryEntryCreateCFProperty(product, "product-name" as CFString, nil, 0)?.takeRetainedValue() as? Data { macName = String(decoding: data.prefix { $0 != 0 }, as: UTF8.self) }
         IOObjectRelease(product)
         pages.changed = { [weak self] in self?.pagesChanged() }
+        pages.released = { [weak self] in if let self, pages.current != .processes { icons = [:] } }
+        shortage.setEventHandler { [pages] in MainActor.assumeIsolated { pages.keepOnlyCurrent() } }
+        shortage.activate()
         updateDemand()
         sampler.start(supported: { [weak self] in self?.supported = $0 }) { [weak self] snapshot, sampled, battery in
             self?.receive(snapshot, sampled, battery)

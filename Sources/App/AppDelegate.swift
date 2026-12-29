@@ -37,6 +37,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func findViewers() {
+        // macOS keeps a picture of every window to show after a restart. On a Retina display that takes 16 MB, and the window is drawn afresh at launch anyway.
+        for window in NSApp.windows { window.disableSnapshotRestoration() }
         var viewers: Set<Model.Viewer> = []
         for window in NSApp.windows where window.isVisible && window.occlusionState.contains(.visible) {
             if window is FloatingPanel { viewers.insert(floating.expanded ? .floating : .pill) }

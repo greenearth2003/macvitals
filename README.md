@@ -11,7 +11,7 @@ Temperature, CPU, GPU, memory, network, disk, power and USB-C ports for Apple si
 
 ## Highlights
 
-- **Light on your Mac.** 0.3% of one CPU core in the menu bar, about 1.5% with the full window open, roughly 45 to 65 MB of memory and an app of just over 1 MB.
+- **Light on your Mac.** 0.3% of one CPU core in the menu bar, about 1.5% with the full window open, roughly 45 to 75 MB of memory and an app of just over 1 MB.
 - **Uses only what it shows.** Each view measures just the numbers on screen. Close the window or shrink it, and MacVitals does less work by itself. [How that works](#light-on-your-mac)
 - **Sees what is plugged in.** A drawing of your own MacBook with every port in its real place. Click one to see which device it holds, how many watts go in or out, and how fast it reads and writes.
 - **Knows how your battery ages.** Capacity left, what wore it out, and a forecast for the coming years with a best and a worst case.
@@ -38,6 +38,7 @@ A monitor should not be what keeps your Mac busy. MacVitals changes how much it 
 Heat alerts add one reading, the battery temperature. With the menu bar set to show only the icon, MacVitals wakes every 10 seconds for those alerts and measures nothing else.
 
 - **Hidden means idle.** A window that is closed, minimized or fully covered is neither measured for nor redrawn.
+- **Gives memory back.** Pages you have not opened for a minute are let go, and at once when macOS runs short of memory. Memory is counted as in Activity Monitor; it peaks for a moment when a page is first drawn.
 - **The costly part runs on demand.** Processes are listed only while a list of them is on screen, or once when an alert needs a name.
 - **Smooth without the cost.** Core Animation moves the charts, rings and digits outside the app. Animations stop with Reduce Motion or Low Power Mode.
 - **Kind to the battery.** Loose timers let macOS wake the processor once for several apps.
@@ -159,8 +160,9 @@ MacVitals theo dõi nhiệt độ (°C hoặc °F), CPU, GPU, RAM, mạng, ổ �
 
 ### Điểm nổi bật
 
-- **Rất nhẹ máy.** Chỉ tốn khoảng 0,3% một nhân CPU khi nằm trên thanh menu, 1,5% khi mở cửa sổ chính, khoảng 45 đến 65 MB RAM, app chỉ nặng hơn 1 MB.
+- **Rất nhẹ máy.** Chỉ tốn khoảng 0,3% một nhân CPU khi nằm trên thanh menu, 1,5% khi mở cửa sổ chính, khoảng 45 đến 75 MB RAM, app chỉ nặng hơn 1 MB.
 - **Hiện gì đo nấy.** Mỗi chế độ chỉ đo những số đang hiển thị. Đóng hoặc thu nhỏ cửa sổ là app tự giảm việc, không chiếm tài nguyên vô ích.
+- **Tự trả lại RAM.** Trang nào một phút không mở tới thì app trả lại bộ nhớ của trang đó, và trả ngay khi macOS báo thiếu RAM.
 - **Biết đang cắm gì.** Hình vẽ đúng dòng MacBook của bạn, cổng nào nằm đúng chỗ cổng đó. Bấm vào cổng để xem đang cắm thiết bị gì, nguồn vào hay nguồn ra bao nhiêu watt, đọc và ghi nhanh cỡ nào.
 - **Biết pin chai ra sao.** Dung lượng còn lại, chai vì đâu, và dự báo cho các năm tới.
 - **Biết máy đang lấy điện từ đâu.** Từ pin, thẳng từ bộ sạc để pin nghỉ, hay từ cả hai.

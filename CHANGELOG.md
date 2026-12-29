@@ -2,6 +2,11 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.1.3] - 2026-12-29
+
+- Uses less memory: about 57 MB instead of 83 MB on a Retina display after visiting every page. macOS no longer keeps a picture of the window for the next restart, pages you have not opened for a minute are let go, and hidden pages go at once when macOS runs short of memory.
+- The README now gives the memory use on a Retina display. The earlier figure, 45 to 65 MB, was measured on an external display and was too low.
+
 ## [2.1.2] - 2026-12-29
 
 - Fixed: the temperature of the efficiency cores (CPU E) was always `n/a` on a MacBook Air M2. Found, fixed and checked on a real one by phungpx ([#1](https://github.com/greenearth2003/macvitals/pull/1)). M2 Pro, Max and Ultra use the same list of sensors and have not been checked.
@@ -44,6 +49,7 @@ First release.
 - Where the power comes from: battery, charger, or both.
 - Heat alerts with limits you can set for the CPU and the battery.
 
+[2.1.3]: https://github.com/greenearth2003/macvitals/releases/tag/v2.1.3
 [2.1.2]: https://github.com/greenearth2003/macvitals/releases/tag/v2.1.2
 [2.1.1]: https://github.com/greenearth2003/macvitals/releases/tag/v2.1.1
 [2.1.0]: https://github.com/greenearth2003/macvitals/releases/tag/v2.1.0
