@@ -21,7 +21,8 @@ struct BatteryView: View {
                         ContentUnavailableView {
                             Label(tr("Too early to tell"), systemImage: "hourglass")
                         } description: {
-                            Text(tr("An estimate needs a battery older than six months with some wear on it. This one counts as in use since %@.", Format.day(b.since)))
+                            Text(b.wear.young ? tr("An estimate needs a battery older than six months. This one counts as in use since %@.", Format.day(b.since))
+                                 : tr("This battery has lost almost nothing so far, so there is nothing to base an estimate on."))
                         } actions: {
                             SincePicker(date: b.since, save: model.setSince) { Text(tr("Correct the Date…")) }.buttonStyle(.bordered)
                         }
@@ -71,7 +72,7 @@ struct BatteryView: View {
                 Fact(tr("Charge cycles"), tr("%d of %d", b.wear.cycles, b.wear.rated_cycles))
                 Fact(tr("Temperature now"), Format.temp1(feed.now.sensor(T_BATT)?.now))
                 Fact(tr("Average temperature"), Format.temp1(b.averageTemp))
-                Fact(tr("Age"), tr("%.1f years", b.wear.age))
+                Fact(tr("Age"), Format.age(b.wear.age))
                 if let source = feed.now.source { Fact(tr("Running on"), source.name).help(source.explanation) }
                 HStack {
                     Text(tr("In use since")).foregroundStyle(Color.ink2)
@@ -85,8 +86,8 @@ struct BatteryView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                if b.wear.age_guessed {
-                    Label(tr("Guessed from when this Mac was set up. Correct it if you know better."), systemImage: "info.circle")
+                if Int(b.wear.age_from) != AGE_TOLD {
+                    Label(Int(b.wear.age_from) == AGE_COUNTED ? tr("Counted by the battery itself. Correct it if you know better.") : tr("Guessed from when this Mac was set up. Correct it if you know better."), systemImage: "info.circle")
                         .font(.system(size: 11)).foregroundStyle(Color.ink2).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }

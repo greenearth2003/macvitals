@@ -60,18 +60,28 @@ static void write_file(const char *name, const char *text) {
 }
 
 static void service_date(void) {
-    bool guessed;
+    int from;
     check(!wear_set_since(2019, 1, 1), "refuses a date before Apple silicon");
     check(!wear_set_since(2024, 13, 1), "refuses month 13");
     check(!wear_set_since(2099, 1, 1), "refuses the future");
+
+    // A Mac that was set up again last week, with a battery that has run for 400 days.
+    double hours = 400 * 24;
+    check(near((time(NULL) - wear_since(hours, 102, &from)) / 86400.0, 400, .1) && from == AGE_COUNTED, "believes what the battery counted");
+    time_t setup = wear_since(NONE, 102, &from);
+    check(from == AGE_GUESSED && setup <= time(NULL), "falls back to when the Mac was set up");
+    check(wear_since(hours * 60, 102, &from) == setup && from == AGE_GUESSED, "ignores a count that is older than Apple silicon");
+    check(wear_since(hours / 24, 102, &from) == setup && from == AGE_GUESSED, "ignores a count too short for its cycles");
+    check(wear_since(20, 3, &from) != setup && from == AGE_COUNTED, "a battery may be new");
+
     check(wear_set_since(2024, 9, 17), "accepts a full date");
-    time_t t = wear_since(&guessed);
+    time_t t = wear_since(hours, 102, &from);
     struct tm d = *localtime(&t);
-    check(!guessed && d.tm_year == 124 && d.tm_mon == 8 && d.tm_mday == 17, "reads the same date back");
+    check(from == AGE_TOLD && d.tm_year == 124 && d.tm_mon == 8 && d.tm_mday == 17, "a date from the user comes first");
     write_file("since", "2023-05\n");
-    t = wear_since(&guessed);
+    t = wear_since(hours, 102, &from);
     d = *localtime(&t);
-    check(!guessed && d.tm_year == 123 && d.tm_mon == 4 && d.tm_mday == 1, "reads the older format without a day");
+    check(from == AGE_TOLD && d.tm_year == 123 && d.tm_mon == 4 && d.tm_mday == 1, "reads the older format without a day");
 }
 
 static void history(void) {

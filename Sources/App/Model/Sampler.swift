@@ -119,7 +119,7 @@ final class Sampler: @unchecked Sendable {
 
     private static func battery() -> Battery? {
         let wear = wear_read()
-        return wear.present ? Battery(wear: wear, since: Date(timeIntervalSince1970: Double(wear_since(nil)))) : nil
+        return wear.present ? Battery(wear: wear, since: Date(timeIntervalSince1970: Double(wear.since))) : nil
     }
 
     private func read() -> Snapshot {

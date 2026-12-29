@@ -117,6 +117,7 @@
 "Read" = "Đọc";
 "Write" = "Ghi";
 "%d h %d min" = "%d giờ %d phút";
+"%d days %d h" = "%d ngày %d giờ";
 "%d min" = "%d phút";
 
 /* Battery page */
@@ -124,7 +125,8 @@
 "Reading the battery…" = "Đang đọc thông tin pin…";
 "Estimate" = "Ước tính";
 "Too early to tell" = "Chưa đủ dữ liệu";
-"An estimate needs a battery older than six months with some wear on it. This one counts as in use since %@." = "Pin cần dùng trên sáu tháng và đã chai một chút thì mới ước tính được. App đang tính pin này dùng từ ngày %@.";
+"An estimate needs a battery older than six months. This one counts as in use since %@." = "Pin cần dùng trên sáu tháng thì mới ước tính được. App đang tính pin này dùng từ ngày %@.";
+"This battery has lost almost nothing so far, so there is nothing to base an estimate on." = "Pin này gần như chưa chai, nên chưa có gì để ước tính.";
 "Correct the Date…" = "Sửa ngày này…";
 "Capacity left" = "Dung lượng còn lại";
 "%d of %d mAh" = "%d / %d mAh";
@@ -141,10 +143,14 @@
 "Average temperature" = "Nhiệt độ trung bình";
 "Age" = "Tuổi pin";
 "%.1f years" = "%.1f năm";
+"%d months" = "%d tháng";
+"1 month" = "1 tháng";
+"Less than a month" = "Chưa đến một tháng";
 "Running on" = "Máy đang chạy bằng";
 "Charger, charging" = "Bộ sạc, pin đang sạc";
 "Charger, battery idle" = "Bộ sạc, pin nghỉ";
 "In use since" = "Dùng từ ngày";
+"Counted by the battery itself. Correct it if you know better." = "Do chính pin tự đếm. Nếu bạn nhớ ngày đúng, hãy sửa lại.";
 "Guessed from when this Mac was set up. Correct it if you know better." = "Ngày này đoán theo lúc cài đặt máy. Nếu bạn nhớ ngày đúng, hãy sửa lại.";
 "Change the date" = "Sửa ngày";
 "In use since %@. Change" = "Dùng từ ngày %@. Sửa";

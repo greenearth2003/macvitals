@@ -7,9 +7,11 @@
 #include <time.h>
 
 enum { WEAR_BEST, WEAR_LIKELY, WEAR_WORST };
+enum { AGE_TOLD, AGE_COUNTED, AGE_GUESSED };    // by the user; by the battery itself; from when this Mac was set up
 
 typedef struct {
     bool present;                  // there is a battery and its capacity could be read
+    bool young;                    // too young to extrapolate from
     bool reliable;                 // enough age and wear to extrapolate from
     int design, raw, nominal;      // mAh
     double health[3];              // starting point of each scenario, 0..1
@@ -17,8 +19,9 @@ typedef struct {
     int cycles, rated_cycles;
     double temp_now, temp_avg;     // °C
     int temp_samples;
-    double age;                    // years
-    bool age_guessed;
+    time_t since;                  // when it entered service
+    double age;                    // years since then
+    int age_from;                  // AGE_...
     double trend;                  // measured loss from our own log, fraction per year, or NONE
     double log_days;
 } BatteryWear;
@@ -31,7 +34,6 @@ double wear_project(const BatteryWear *w, int scenario, double years, double tem
 double wear_years_to(const BatteryWear *w, int scenario, double health, double temp);  // capped at 10
 double wear_temp_factor(double temp, double reference, double activation_energy);
 bool wear_set_since(int year, int month, int day);  // when this battery entered service
-time_t wear_since(bool *guessed);
 bool wear_log(void);               // append to the history file; true if the last entry was 30 minutes old
 void wear_report(void);
 

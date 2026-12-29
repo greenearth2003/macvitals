@@ -136,10 +136,14 @@ enum Format {
     static func temp0(_ t: Double) -> String { temp(t, space: " ") }
     static func temp1(_ t: Double?) -> String { temp(t, decimals: 1, space: " ") }
     static func watts(_ w: Double?) -> String { w.map { fmt("%.1f W", $0) } ?? "–" }
-    static func duration(_ minutes: Int) -> String { minutes >= 60 ? tr("%d h %d min", minutes / 60, minutes % 60) : tr("%d min", minutes) }
+    static func duration(_ minutes: Int) -> String { minutes >= 48 * 60 ? tr("%d days %d h", minutes / 1440, minutes % 1440 / 60) : minutes >= 60 ? tr("%d h %d min", minutes / 60, minutes % 60) : tr("%d min", minutes) }
     /// "9 h", or "3 days": how long something has lasted, without more detail than anyone needs.
     static func span(_ seconds: Double) -> String {
         seconds < 3600 ? tr("%d min", Int(seconds / 60)) : seconds < 48 * 3600 ? tr("%d h", Int(seconds / 3600)) : tr("%d days", Int(seconds / 86400))
+    }
+    static func age(_ years: Double) -> String {
+        let months = Int(years * 12)
+        return years >= 1 ? tr("%.1f years", years) : months > 1 ? tr("%d months", months) : months == 1 ? tr("1 month") : tr("Less than a month")
     }
     /// To five minutes, for what is only an estimate.
     static func rough(_ minutes: Int) -> String { duration(max(5, (minutes + 2) / 5 * 5)) }

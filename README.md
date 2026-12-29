@@ -159,7 +159,7 @@ It is an estimate, not a measurement, and it shows a range for that reason.
 3. **Age and heat** get the rest of the loss so far. It is carried forward as time to the power 0.5, 0.75 or 1, the range seen in published ageing tests.
 4. **Temperature** scales that part with an Arrhenius law at 55 kJ/mol. Published values for lithium-ion cells run from about 21 to 86 kJ/mol ([Werner et al. 2021](https://doi.org/10.3390/batteries7020028), Table 6), so treat the temperature slider as a direction rather than a promise.
 
-The date the battery entered service matters a lot. MacVitals guesses it from when your user account was created; correct it on the Battery page or with `macvitals --battery --since 2024-09`. A reading is saved every 30 minutes while either tool runs, and after 60 days the measured trend is shown as well. The readings start over by themselves when the battery is replaced.
+The date the battery entered service matters a lot. MacVitals takes it from the hours that the battery itself has counted, or, if the Mac does not tell, from when the Mac was set up. If you know better, correct it on the Battery page or with `macvitals --battery --since 2024-09`. A reading is saved every 30 minutes while either tool runs, and after 60 days the measured trend is shown as well. The readings start over by themselves when the battery is replaced.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/battery-dark.png">
