@@ -10,7 +10,7 @@ struct MenuBarPanel: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(tr("CPU temperature")).font(.system(size: 11)).foregroundStyle(Color.ink2)
+                    Text(tr("CPU temperature")).font(.text(11)).foregroundStyle(Color.ink2)
                     Degrees(value: s.sensor(T_PCPU)?.now ?? s.sensor(T_SOC)?.now, size: 28)
                 }
                 Spacer()
@@ -24,7 +24,7 @@ struct MenuBarPanel: View {
                 MeterRow(name: "GPU", value: s.gpu ?? 0, text: s.gpu.map(Format.percent) ?? "–")
             }
             if let source = s.source {
-                Label(source.short, systemImage: source.icon).font(.system(size: 12)).foregroundStyle(Color.ink2).help(source.explanation)
+                Label(source.short, systemImage: source.icon).font(.text(12)).foregroundStyle(Color.ink2).help(source.explanation)
             }
             Divider()
             VStack(spacing: 6) {
@@ -34,7 +34,7 @@ struct MenuBarPanel: View {
                         Spacer()
                         Live(fmt("%.0f%%", p.cpu)).foregroundStyle(Color.ink2)
                     }
-                    .font(.system(size: 12))
+                    .font(.text(12))
                 }
             }
             Divider()
@@ -48,7 +48,7 @@ struct MenuBarPanel: View {
                 Button(tr("Quit")) { NSApp.terminate(nil) }
             }
         }
-        .padding(16).frame(width: 300)
+        .padding(16).frame(width: TextSize.fit(300))
         .background(Color.card)      // the panel of macOS lets what is behind it through, which can be as grey as the text
     }
 }

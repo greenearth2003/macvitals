@@ -40,7 +40,7 @@ struct ProcessesView: View {
                 }
                 .padding(.horizontal, 10).padding(.vertical, 6)
                 .background(Color.track.opacity(0.7), in: .rect(cornerRadius: Radius.inner, style: .continuous))
-                .frame(maxWidth: 280)
+                .frame(maxWidth: TextSize.fit(280))
                 Spacer()
                 Picker(tr("Sort by"), selection: $order) { Text("CPU").tag(Order.cpu); Text("GPU").tag(Order.gpu); Text(tr("Memory")).tag(Order.memory) }
                     .pickerStyle(.segmented).frame(width: 270)
@@ -55,7 +55,7 @@ struct ProcessesView: View {
                         Text("GPU").frame(width: Row.percent, alignment: .trailing)
                         Text(tr("Memory")).frame(width: Row.bytes, alignment: .trailing)
                     }
-                    .font(.system(size: 11)).foregroundStyle(Color.ink2).padding(.horizontal, 8).padding(.bottom, 5).accessibilityHidden(true)
+                    .font(.text(11)).foregroundStyle(Color.ink2).padding(.horizontal, 8).padding(.bottom, 5).accessibilityHidden(true)
                     Rectangle().fill(Color.hairline).frame(height: 1)
                     // Only the rows scroll. They reach the edges of the card, where the scroll bar belongs, and keep
                     // their width if macOS always shows it, so that they stay in line with the names of the columns.
@@ -87,7 +87,9 @@ struct ProcessesView: View {
     }
 
     private struct Row: View {
-        static let gap = 10.0, percent = 64.0, bytes = 70.0
+        static let gap = 10.0
+        static var percent: Double { TextSize.fit(64) }
+        static var bytes: Double { TextSize.fit(70) }
         let process: ProcessRow
         let icon: NSImage?
         let share: Double
@@ -99,16 +101,16 @@ struct ProcessesView: View {
                 Group {
                     if let icon { Image(nsImage: icon).resizable() } else { Image(systemName: "gearshape").foregroundStyle(Color.ink2) }
                 }
-                .frame(width: 18, height: 18)
+                .frame(width: TextSize.fit(18), height: TextSize.fit(18))
                 Text(process.name).lineLimit(1).truncationMode(.middle).foregroundStyle(Color.ink)
-                Text(verbatim: "\(process.id)").font(.system(size: 11)).monospacedDigit().foregroundStyle(Color.ink2).opacity(hovering ? 1 : 0)
+                Text(verbatim: "\(process.id)").font(.text(11)).monospacedDigit().foregroundStyle(Color.ink2).opacity(hovering ? 1 : 0)
                 Spacer(minLength: 12)
                 Meter(value: share).frame(width: 140)
                 number(fmt("%.1f%%", process.cpu), "CPU", .cpu, width: Self.percent)
                 number(process.gpu.map { fmt("%.1f%%", $0) } ?? "–", "GPU", .gpu, width: Self.percent).foregroundStyle(process.gpu == nil ? Color.ink2 : .ink)
                 number(Format.bytes(process.memory), tr("Memory"), .memory, width: Self.bytes)
             }
-            .font(.system(size: 13)).foregroundStyle(Color.ink)
+            .font(.text(13)).foregroundStyle(Color.ink)
             .padding(.horizontal, 8).padding(.vertical, 5)
             .background(Color.track.opacity(hovering ? 0.8 : 0), in: .rect(cornerRadius: Radius.inner, style: .continuous))
             .onHover { hovering = $0 }

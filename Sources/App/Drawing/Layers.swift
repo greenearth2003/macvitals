@@ -248,7 +248,7 @@ struct Degrees: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: size * 0.14) {
             Ticker(value.map { fmt("%.*f", decimals, TemperatureUnit.current.from(celsius: $0)) } ?? "–", size: size)
-            if value != nil { Text(verbatim: TemperatureUnit.current.symbol).font(.system(size: max(11, size * 0.52))).foregroundStyle(Color.ink2) }
+            if value != nil { Text(verbatim: TemperatureUnit.current.symbol).font(.system(size: max(TextSize.fit(11), size * 0.52))).foregroundStyle(Color.ink2) }
         }
         .fixedSize()
         .accessibilityElement().accessibilityLabel(Format.temp1(value))

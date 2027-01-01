@@ -3,15 +3,15 @@ import SwiftUI
 /// The drive inside the Mac: how full it is, how busy, and how worn.
 struct StorageView: View {
     @EnvironmentObject private var feed: Feed
+    @Environment(\.stacked) private var stacked
     private var s: Snapshot { feed.now }
 
     var body: some View {
         VStack(spacing: 14) {
-            HStack(spacing: 14) {
-                space
-                drive.frame(width: 330)
+            Pair {
+                space.frame(height: 316)
+                drive.frame(width: stacked ? nil : TextSize.fit(330), height: 316)
             }
-            .frame(height: 316)
             speed.frame(height: 444)
         }
     }
@@ -26,14 +26,14 @@ struct StorageView: View {
         }) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Ticker(s.ready ? Format.bytes(s.diskFree, unit: 1000) : "–", size: 40)
-                Text(tr("free of %@", Format.bytes(s.diskTotal, unit: 1000))).font(.system(size: 13)).foregroundStyle(Color.ink2)
+                Text(tr("free of %@", Format.bytes(s.diskTotal, unit: 1000))).font(.text(13)).foregroundStyle(Color.ink2)
                 Spacer(minLength: 0)
                 if s.ready, s.diskLevel != .normal {
                     HStack(spacing: 4) {
                         LevelIcon(level: s.diskLevel)
                         Text(s.diskLevel == .hot ? tr("Almost full") : tr("Filling up"))
                     }
-                    .font(.system(size: 12, weight: .medium)).foregroundStyle(Color.ink)
+                    .font(.text(12, .medium)).foregroundStyle(Color.ink)
                 }
             }
             BlockLayers(blocks: bar(used.map { ($0.2 / s.diskTotal, $0.1) })).clipShape(.rect(cornerRadius: Radius.small)).frame(height: 22)
@@ -59,7 +59,7 @@ struct StorageView: View {
             Circle().fill(color ?? .clear).frame(width: 8, height: 8)
             Fact(name, Format.bytes(bytes, unit: 1000))
         }
-        .font(.system(size: 13))
+        .font(.text(13))
         .frame(maxHeight: .infinity)
         .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
     }
@@ -71,7 +71,7 @@ struct StorageView: View {
         return Card(title: "SSD", trailing: {
             if let life, life <= 0.1 || (spare ?? 1) <= 0.1 {
                 Label { Text(tr("Worn out, back up your data")) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.critical) }
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.text(12, .medium))
             }
         }) {
             VStack(spacing: 0) {
@@ -82,7 +82,7 @@ struct StorageView: View {
                 fact(tr("Temperature now"), s.sensor(T_SSD)?.now.map { Format.temp1($0) }, nil)
                 fact(tr("Highest since launch"), s.sensor(T_SSD)?.max.map { Format.temp1($0) }, nil)
             }
-            .font(.system(size: 13))
+            .font(.text(13))
         }
     }
     private func fact(_ name: String, _ value: String?, _ note: String?) -> some View {

@@ -3,19 +3,19 @@ import SwiftUI
 struct BatteryView: View {
     @EnvironmentObject private var model: Model
     @EnvironmentObject private var feed: Feed
+    @Environment(\.stacked) private var stacked
     @State private var temp: Double?      // what-if temperature; nil means the measured average
 
     var body: some View {
         if let b = model.battery {
             VStack(spacing: 14) {
-                HStack(spacing: 14) {
-                    health(b)
-                    facts(b).frame(width: 330)
+                Pair {
+                    health(b).frame(height: stacked ? TextSize.grow(226, by: 74) : TextSize.grow(246, by: 141))
+                    facts(b).frame(width: stacked ? nil : TextSize.fit(330), height: TextSize.grow(246, by: 141))
                 }
-                .frame(height: 246)
                 if b.wear.reliable {
-                    projection(b).frame(height: 318).guide(.forecast)
-                    HStack(spacing: 14) { table(b); advice(b) }.frame(height: 178)
+                    projection(b).frame(height: TextSize.grow(318, by: 100)).guide(.forecast)
+                    Pair { table(b).frame(height: TextSize.grow(178, by: 110)); advice(b).frame(height: TextSize.grow(178, by: 110)) }
                 } else {
                     Card(tr("Estimate")) {
                         ContentUnavailableView {
@@ -43,7 +43,7 @@ struct BatteryView: View {
         Card(title: tr("Capacity left"), trailing: { Text(tr("%d of %d mAh", b.wear.nominal, b.wear.design)).monospacedDigit() }) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Ticker(Format.percent(b.health), size: 40)
-                Text(tr("of its capacity when new")).font(.system(size: 13)).foregroundStyle(Color.ink2)
+                Text(tr("of its capacity when new")).font(.text(13)).foregroundStyle(Color.ink2)
             }
             CapacityBar(health: b.health, cycles: b.fromCycles(.likely))
             HStack(spacing: 16) {
@@ -51,10 +51,10 @@ struct BatteryView: View {
                 key(.aqua3, tr("Lost to charge cycles"), b.fromCycles(.likely))
                 key(.aqua3.opacity(0.45), tr("Lost to age and heat"), 1 - b.health - b.fromCycles(.likely))
             }
-            .font(.system(size: 12))
+            .font(.text(12))
             Spacer(minLength: 0)
             Text(tr("macOS shows %@; the raw gauge reads %@. The three rarely agree, so the estimate uses all of them.", b.macOSHealth.map(Format.percent) ?? tr("no figure"), Format.percent(Double(b.wear.raw) / Double(b.wear.design))))
-                .font(.system(size: 11)).foregroundStyle(Color.ink2).fixedSize(horizontal: false, vertical: true)
+                .font(.text(11)).foregroundStyle(Color.ink2).fixedSize(horizontal: false, vertical: true)
         }
     }
     private func key(_ c: Color, _ name: String, _ v: Double) -> some View {
@@ -80,7 +80,7 @@ struct BatteryView: View {
                     SincePicker(date: b.since, save: model.setSince) {
                         HStack(spacing: 6) {
                             Text(Format.day(b.since)).fontWeight(.semibold).monospacedDigit().foregroundStyle(Color.ink)
-                            Image(systemName: "calendar").font(.system(size: 11)).foregroundStyle(Color.blue1)
+                            Image(systemName: "calendar").font(.text(11)).foregroundStyle(Color.blue1)
                         }
                         .hoverWords()
                     }
@@ -88,10 +88,10 @@ struct BatteryView: View {
                 }
                 if Int(b.wear.age_from) != AGE_TOLD {
                     Label(Int(b.wear.age_from) == AGE_COUNTED ? tr("Counted by the battery itself. Correct it if you know better.") : tr("Guessed from when this Mac was set up. Correct it if you know better."), systemImage: "info.circle")
-                        .font(.system(size: 11)).foregroundStyle(Color.ink2).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                        .font(.text(11)).foregroundStyle(Color.ink2).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .font(.system(size: 13))
+            .font(.text(13))
         }
     }
 
@@ -111,9 +111,9 @@ struct BatteryView: View {
         return Card(title: tr("Where it is heading"), trailing: { Text(tr("estimate, not a measurement")) }) {
             VStack(alignment: .leading, spacing: 3) {
                 Live(tr("About %.0f%% lost over the next year", loss(.likely)))
-                    .font(.system(size: 22, weight: .semibold)).foregroundStyle(Color.ink)
+                    .font(.text(22, .semibold)).foregroundStyle(Color.ink)
                 Live(tr("Anywhere from %.0f to %.0f%%.", loss(.best), loss(.worst)) + " " + eighty(b.years(.likely, to: 0.8, temp: temp)))
-                    .font(.system(size: 13)).foregroundStyle(Color.ink2)
+                    .font(.text(13)).foregroundStyle(Color.ink2)
             }
             chart(b)
             slider(b)
@@ -132,7 +132,7 @@ struct BatteryView: View {
             Text(tr("Likely %@", Format.percent(b.project(.likely, years: y, temp: temp)))).fontWeight(.semibold)
             Text(tr("%@ to %@", Format.percent(b.project(.worst, years: y, temp: temp)), Format.percent(b.project(.best, years: y, temp: temp)))).foregroundStyle(Color.ink2)
         }
-        .font(.system(size: 11)).monospacedDigit().foregroundStyle(Color.ink)
+        .font(.text(11)).monospacedDigit().foregroundStyle(Color.ink)
         .padding(8).background(.regularMaterial, in: .rect(cornerRadius: Radius.inner))
         .overlay(RoundedRectangle(cornerRadius: Radius.inner).strokeBorder(Color.hairline))
     }
@@ -140,18 +140,18 @@ struct BatteryView: View {
     @ViewBuilder private func slider(_ b: Battery) -> some View {
         if let average = b.averageTemp {
             HStack(spacing: 12) {
-                Text(tr("If the battery averaged")).font(.system(size: 13)).foregroundStyle(Color.ink2)
+                Text(tr("If the battery averaged")).font(.text(13)).foregroundStyle(Color.ink2)
                 Slider(value: Binding(get: { temp ?? average }, set: { new in
                     let step = (new * 2).rounded() / 2     // half degrees, so a drag does not redraw the chart for nothing
                     if step != temp { temp = step }
                 }), in: 20...45) { Text(tr("Average battery temperature")) }
                     .labelsHidden().frame(maxWidth: 320).tint(.blue1)
-                Text(Format.temp0(temp ?? average)).font(.system(size: 15, weight: .semibold)).monospacedDigit().foregroundStyle(Color.ink).frame(width: 52, alignment: .leading)
+                Text(Format.temp0(temp ?? average)).font(.text(15, .semibold)).monospacedDigit().foregroundStyle(Color.ink).frame(width: TextSize.fit(52), alignment: .leading)
                 Button(tr("Use measured average")) { withAnimation(.value) { temp = nil } }
-                    .controlSize(.small).opacity(temp == nil ? 0 : 1).disabled(temp == nil).animation(.easeOut(duration: 0.15), value: temp == nil)
+                    .smallControl().opacity(temp == nil ? 0 : 1).disabled(temp == nil).animation(.easeOut(duration: 0.15), value: temp == nil)
                 Spacer()
                 if 1 - b.health - b.fromCycles(.likely) < 0.001 {
-                    Text(tr("Charge cycles explain all of the loss so far, so temperature changes nothing here.")).font(.system(size: 11)).foregroundStyle(Color.ink2)
+                    Text(tr("Charge cycles explain all of the loss so far, so temperature changes nothing here.")).font(.text(11)).foregroundStyle(Color.ink2)
                 }
             }
         }
@@ -178,7 +178,7 @@ struct BatteryView: View {
                     ForEach(Battery.Scenario.allCases, id: \.self) { s in Text(when(b.years(s, to: 0.8, temp: temp))).fontWeight(s == .likely ? .semibold : .regular) }
                 }
             }
-            .font(.system(size: 12)).foregroundStyle(Color.ink)
+            .font(.text(12)).foregroundStyle(Color.ink)
         }
     }
 
@@ -200,7 +200,7 @@ struct BatteryView: View {
             }
         }
     }
-    private func line(_ text: String) -> some View { Text(text).font(.system(size: 12)).foregroundStyle(Color.ink).fixedSize(horizontal: false, vertical: true) }
+    private func line(_ text: String) -> some View { Text(text).font(.text(12)).foregroundStyle(Color.ink).fixedSize(horizontal: false, vertical: true) }
 }
 
 /// A button that opens a calendar, with menus to jump by month and year.
@@ -224,7 +224,7 @@ private struct SincePicker<Label: View>: View {
             .help(tr("Change the date")).accessibilityLabel(tr("In use since %@. Change", Format.day(date)))
             .popover(isPresented: $open, arrowEdge: .bottom) {
                 VStack(spacing: 12) {
-                    Text(tr("When did you start using this battery?")).font(.system(size: 13, weight: .semibold))
+                    Text(tr("When did you start using this battery?")).font(.text(13, .semibold))
                     HStack {
                         Picker(tr("Month"), selection: part(.month)) { ForEach(1...12, id: \.self) { Text(calendar.monthSymbols[$0 - 1]).tag($0) } }
                         Picker(tr("Year"), selection: part(.year)) { ForEach(2020...calendar.component(.year, from: range.upperBound), id: \.self) { Text(String($0)).tag($0) } }
@@ -253,7 +253,7 @@ private struct Projection<Tip: View>: View {
     let battery: Battery, temp: Double?
     @ViewBuilder let tip: (Double) -> Tip
     @State private var hover: Double?      // years from now
-    private let years = 4.0, floor = 0.5, inset = EdgeInsets(top: 7, leading: 38, bottom: 20, trailing: 0)
+    private let years = 4.0, floor = 0.5, inset = EdgeInsets(top: 7, leading: TextSize.fit(38), bottom: TextSize.fit(20), trailing: 0)
 
     var body: some View {
         GeometryReader { geo in
@@ -282,7 +282,7 @@ private struct Projection<Tip: View>: View {
             context.stroke(Path { $0.move(to: a); $0.addLine(to: b) }, with: .color(color), style: StrokeStyle(lineWidth: 1, dash: dash))
         }
         func label(_ text: String, _ at: CGPoint, _ anchor: UnitPoint) {
-            context.draw(Text(verbatim: text).font(.system(size: 10)).foregroundStyle(Color.ink2), at: at, anchor: anchor)
+            context.draw(Text(verbatim: text).font(.text(10)).foregroundStyle(Color.ink2), at: at, anchor: anchor)
         }
         for percent in stride(from: 50, through: 100, by: 10) {
             let y = point(0, Double(percent) / 100, plot).y
@@ -294,7 +294,7 @@ private struct Projection<Tip: View>: View {
             guard let start = DateComponents(calendar: calendar, year: year).date else { continue }
             let x = point(start.timeIntervalSinceNow / (365.25 * 86400), 1, plot).x
             rule(CGPoint(x: x, y: plot.minY), CGPoint(x: x, y: plot.maxY), .hairline)
-            if x < plot.maxX - 30 { label(String(year), CGPoint(x: x + 3, y: plot.maxY + 5), .topLeading) }
+            if x < plot.maxX - TextSize.fit(30) { label(String(year), CGPoint(x: x + 3, y: plot.maxY + 5), .topLeading) }
         }
         let target = point(0, 0.8, plot).y
         context.fill(Path { $0.addLines(line(.best, plot) + line(.worst, plot).reversed()); $0.closeSubpath() }, with: .color(.blue1.opacity(0.16)))

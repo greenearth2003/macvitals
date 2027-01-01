@@ -4,12 +4,13 @@ import SwiftUI
 struct HeavyApps: View {
     @EnvironmentObject private var model: Model
     @EnvironmentObject private var watch: AppWatch
+    @Environment(\.stacked) private var stacked
 
     var body: some View {
         Card(title: tr("Apps that weigh the most"), trailing: { HStack(spacing: 8) { status.lineLimit(1); Explain() } }) {
             HStack(spacing: 16) {
                 if watch.heaviest.isEmpty {
-                    Text(tr("Measuring…")).font(.system(size: 13)).foregroundStyle(Color.ink2).frame(maxWidth: .infinity)
+                    Text(tr("Measuring…")).font(.text(13)).foregroundStyle(Color.ink2).frame(maxWidth: .infinity)
                 } else {
                     ForEach(watch.heaviest) { app in
                         if app.id != watch.heaviest.first?.id { Rectangle().fill(Color.hairline).frame(width: 1) }
@@ -17,7 +18,7 @@ struct HeavyApps: View {
                     }
                 }
             }
-            .frame(height: 116)
+            .frame(height: stacked && TextSize.current == .largest ? 194 : TextSize.fit(116))     // there, the lines of a tile may wrap
             if !others.isEmpty { alsoLight }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -69,13 +70,13 @@ struct HeavyApps: View {
             Text(tr("Also running light:")).foregroundStyle(Color.ink2)
             ForEach(others.prefix(5), id: \.id) { app in
                 Button { watch.stopLight(app.id) } label: {
-                    HStack(spacing: 4) { Text(app.name); Image(systemName: "xmark").font(.system(size: 9, weight: .semibold)).foregroundStyle(Color.ink2) }.hoverWords()
+                    HStack(spacing: 4) { Text(app.name); Image(systemName: "xmark").font(.text(9, .semibold)).foregroundStyle(Color.ink2) }.hoverWords()
                 }
                 .buttonStyle(.plain).help(tr("Turn off for %@", app.name)).accessibilityLabel(tr("Turn off for %@", app.name))
             }
             Spacer(minLength: 0)
         }
-        .font(.system(size: 12)).lineLimit(1)
+        .font(.text(12)).lineLimit(1)
     }
 
     @ViewBuilder private var status: some View {
@@ -100,7 +101,7 @@ private struct Explain: View {
     @State private var open = false
 
     var body: some View {
-        Button { open = true } label: { Image(systemName: "questionmark.circle").font(.system(size: 13)).hoverWords() }
+        Button { open = true } label: { Image(systemName: "questionmark.circle").font(.text(13)).hoverWords() }
             .buttonStyle(.plain).foregroundStyle(Color.ink2)
             .help(tr("What the buttons do")).accessibilityLabel(tr("What the buttons do"))
             .popover(isPresented: $open, arrowEdge: .bottom) {
@@ -121,11 +122,11 @@ private struct Explain: View {
                     point(tr("Is no VPN and does not protect this Mac"))
                     text(tr("This is checked every 10 seconds. MacVitals always asks before it does anything."))
                 }
-                .font(.system(size: 12)).foregroundStyle(Color.ink)
-                .frame(width: 380, alignment: .leading).padding(16)
+                .font(.text(12)).foregroundStyle(Color.ink)
+                .frame(width: TextSize.fit(380), alignment: .leading).padding(16)
             }
     }
-    private func title(_ symbol: String, _ text: String) -> some View { Label(text, systemImage: symbol).font(.system(size: 13, weight: .semibold)).accessibilityAddTraits(.isHeader) }
+    private func title(_ symbol: String, _ text: String) -> some View { Label(text, systemImage: symbol).font(.text(13, .semibold)).accessibilityAddTraits(.isHeader) }
     private func text(_ text: String) -> some View { Text(text).fixedSize(horizontal: false, vertical: true) }
     private func point(_ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) { Text(verbatim: "•").accessibilityHidden(true); self.text(text) }.padding(.leading, 6)
@@ -135,6 +136,7 @@ private struct Explain: View {
 private struct Tile: View {
     let app: AppLoad, light: LightRun.Speed?, icon: NSImage?, enabled: Bool
     let ask: (AppWatch.Action) -> Void, stopLight: () -> Void
+    @Environment(\.stacked) private var stacked
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -142,19 +144,19 @@ private struct Tile: View {
                 Group {
                     if let icon { Image(nsImage: icon).resizable() } else { Image(systemName: "app.fill").resizable().foregroundStyle(Color.ink2).padding(2) }
                 }
-                .frame(width: 22, height: 22)
-                Text(app.name).font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                .frame(width: TextSize.fit(22), height: TextSize.fit(22))
+                Text(app.name).font(.text(13, .medium)).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 6)
-                Live(Format.bytes(app.memory)).font(.system(size: 15, weight: .semibold)).lineLimit(1).fixedSize()
+                Live(Format.bytes(app.memory)).font(.text(15, .semibold)).lineLimit(1).fixedSize()
             }
             Group {
                 if let light { HStack(spacing: 4) { Image(systemName: "leaf.fill").foregroundStyle(Color.good); Text(speed(light)) }.help(facts) } else { Text(facts) }
             }
-            .font(.system(size: 11)).monospacedDigit().foregroundStyle(Color.ink2).padding(.top, 5)
+            .font(.text(11)).monospacedDigit().foregroundStyle(Color.ink2).padding(.top, 5)
             Text(app.block.map(reason) ?? state)
-            .font(.system(size: 12)).monospacedDigit().foregroundStyle(app.advice == nil && app.block == nil ? Color.ink2 : .ink)
+            .font(.text(12)).monospacedDigit().foregroundStyle(app.advice == nil && app.block == nil ? Color.ink2 : .ink)
             .padding(.top, 3)
-            if let block = app.block { Text(remedy(block)).font(.system(size: 11)).foregroundStyle(Color.ink2).padding(.top, 2) }
+            if let block = app.block { Text(remedy(block)).font(.text(11)).foregroundStyle(Color.ink2).padding(.top, 2) }
             Spacer(minLength: 0)
             HStack(spacing: 6) {
                 if light != nil {
@@ -168,9 +170,9 @@ private struct Tile: View {
                 }
                 .disabled(app.block != nil).help(app.block.map(remedy) ?? "")
             }
-            .controlSize(.small).disabled(!enabled)
+            .smallControl().disabled(!enabled)
         }
-        .lineLimit(1).minimumScaleFactor(0.85).foregroundStyle(Color.ink)
+        .lineLimit(stacked && TextSize.current == .largest ? 2 : 1).minimumScaleFactor(0.85).foregroundStyle(Color.ink)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .contain).accessibilityLabel(app.name)
     }

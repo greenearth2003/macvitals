@@ -110,6 +110,7 @@ To update, click "Check for Updates…" in Settings, or repeat the install. The 
 - **Floating window**: the key numbers above your other apps, on every Space and over full-screen apps. Double-click to switch between the full and the compact size, drag it anywhere, press ⇧⌘F in MacVitals to show or hide it.
 - **Light and dark**: follows macOS, or switch with the sun and moon button at the top right.
 - **English and Vietnamese**, **°C and °F**: the VI/EN button at the top right changes the language, Settings has both.
+- **Text size**: 100%, 120% or 150%, in Settings. It enlarges the small text in every window.
 - **Updates**: Settings shows your version and has the "Check for Updates…" button; it is in the MacVitals menu too. The app replaces itself, and the terminal tool if it is in `~/.local/bin`, after checking the download. If anything is wrong with it, the version you have stays.
 - **Menu bar**: temperature and CPU at a glance. It stays when you close the window. Settings can change what it shows and open MacVitals at login.
 

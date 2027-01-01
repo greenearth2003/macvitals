@@ -4,11 +4,13 @@ import SwiftUI
 struct PortMap: View {
     let mac: String, ports: [PortReading], chosen: Set<UInt64>
     let choose: (UInt64, _ add: Bool) -> Void
+    @Environment(\.stacked) private var stacked
 
     var body: some View {
         let shape = MacShape(name: mac, hasMagSafe: ports.contains(where: \.magsafe), hasHDMI: ports.contains { $0.name.hasPrefix("HDMI") })
         let slots = shape.slots(ports.map { ($0.name, $0.place.hasPrefix("right")) })
-        HStack(alignment: .top, spacing: 24) {
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 24))
+        layout {
             if shape == .other { sockets(slots.left).background(alignment: .top) { Enclosure(shape: shape) } } else {
                 VStack(spacing: 6) {
                     HStack(spacing: 4) { Image(systemName: "arrow.left"); Text(tr("Toward the screen")); Spacer(minLength: 8); Text(tr("Left side")) }.modifier(Caption())
@@ -24,7 +26,7 @@ struct PortMap: View {
     }
 
     private struct Caption: ViewModifier {
-        func body(content: Content) -> some View { content.font(.system(size: 11)).foregroundStyle(Color.ink2).lineLimit(1) }
+        func body(content: Content) -> some View { content.font(.text(11)).foregroundStyle(Color.ink2).lineLimit(1) }
     }
 
     /// `apart`: the last one is at the front, before the speaker.
@@ -38,7 +40,7 @@ struct PortMap: View {
                     case .drawn(let socket): Drawn(socket: socket)
                     }
                 }
-                .frame(maxWidth: 132)
+                .frame(maxWidth: TextSize.fit(132))
             }
         }
         .padding(.leading, 20).padding(.trailing, apart ? 170 : 20)
@@ -59,12 +61,12 @@ struct PortMap: View {
                         .frame(height: 28).padding(.top, 25)
                     Rectangle().fill(chosen ? Color.blue1 : .ink2.opacity(0.55)).frame(width: 1, height: 20)
                     VStack(spacing: 1) {
-                        Text(port.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.ink)
+                        Text(port.name).font(.text(13, .semibold)).foregroundStyle(Color.ink)
                         HStack(spacing: 3) {
                             if let icon = state.icon { Image(systemName: icon).foregroundStyle(state.color) }
                             Text(state.text).monospacedDigit().foregroundStyle(Color.ink2)
                         }
-                        .font(.system(size: 11))
+                        .font(.text(11))
                     }
                     .lineLimit(1).minimumScaleFactor(0.8)
                     .padding(.horizontal, 10).padding(.vertical, 5)
@@ -97,8 +99,8 @@ struct PortMap: View {
                 SocketShape(socket: socket, inside: .metal).padding(5).frame(height: 28).padding(.top, 25)
                 Rectangle().fill(Color.ink2.opacity(0.3)).frame(width: 1, height: 20)
                 VStack(spacing: 1) {
-                    Text(socket == .headphones ? tr("Headphones") : socket == .card ? tr("SD card") : "HDMI").font(.system(size: 13))
-                    Text(tr("not measured")).font(.system(size: 11)).opacity(0.75)
+                    Text(socket == .headphones ? tr("Headphones") : socket == .card ? tr("SD card") : "HDMI").font(.text(13))
+                    Text(tr("not measured")).font(.text(11)).opacity(0.75)
                 }
                 .foregroundStyle(Color.ink2).lineLimit(1).minimumScaleFactor(0.8).padding(.vertical, 5)
             }

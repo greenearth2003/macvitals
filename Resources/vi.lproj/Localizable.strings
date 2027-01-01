@@ -252,6 +252,8 @@
 "Celsius (°C)" = "Độ C (°C)";
 "Fahrenheit (°F)" = "Độ F (°F)";
 "Appearance" = "Giao diện";
+"Text size" = "Cỡ chữ";
+"Enlarges the small text. Large numbers stay as they are." = "Phóng to các chữ nhỏ. Các con số lớn giữ nguyên.";
 "Light" = "Sáng";
 "Dark" = "Tối";
 "Menu bar shows" = "Thanh menu hiển thị";

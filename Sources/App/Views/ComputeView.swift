@@ -3,14 +3,14 @@ import SwiftUI
 /// What the processors are doing: how busy they are on the left, everything else about them on the right.
 struct ComputeView: View {
     @EnvironmentObject private var feed: Feed
+    @Environment(\.stacked) private var stacked
     private var s: Snapshot { feed.now }
 
     var body: some View {
-        HStack(spacing: 14) {
-            VStack(spacing: 14) { cpu; gpu }
-            details.frame(width: 330)
+        Pair {
+            VStack(spacing: 14) { cpu; gpu }.frame(height: 774)
+            details.frame(width: stacked ? nil : TextSize.fit(330), height: stacked ? TextSize.fit(470) : 774)
         }
-        .frame(height: 774)
     }
 
     // MARK: load
@@ -39,7 +39,7 @@ struct ComputeView: View {
             }
         }
     }
-    private func caption(_ text: String) -> some View { Text(text).font(.system(size: 11)).foregroundStyle(Color.ink2).padding(.bottom, -4) }
+    private func caption(_ text: String) -> some View { Text(text).font(.text(11)).foregroundStyle(Color.ink2).padding(.bottom, -4) }
 
     // MARK: details
 
@@ -61,7 +61,7 @@ struct ComputeView: View {
                 row(tr("Load average"), fmt("%.1f  %.1f  %.1f", s.load[0], s.load[1], s.load[2]))
                     .help(tr("Tasks running or waiting for a core, over the last 1, 5 and 15 minutes. This Mac has %d cores.", s.cores.count))
             }
-            .font(.system(size: 13))
+            .font(.text(13))
         }
     }
     private func heading(_ name: String, _ color: Color?, cores: Int?, note: String? = nil) -> some View {
@@ -72,7 +72,7 @@ struct ComputeView: View {
             if let cores {
                 HStack(spacing: 4) {
                     Text(tr("%d cores", cores))
-                    if note != nil { Image(systemName: "info.circle").font(.system(size: 11)) }
+                    if note != nil { Image(systemName: "info.circle").font(.text(11)) }
                 }
                 .foregroundStyle(Color.ink2).help(note ?? "").accessibilityHint(note ?? "")
             }
@@ -123,11 +123,11 @@ private struct BarRow: View {
                             + values.indices.map { Block(frame: CGRect(x: x($0) / width, y: 1 - values[$0], width: bar / width, height: values[$0]), color: color($0), radius: 4, minimum: values[$0] > 0.002 ? 2 : 0) }, vertical: true)
                 ZStack(alignment: .topLeading) {
                     ForEach(values.indices, id: \.self) { i in
-                        Text(verbatim: i < names.count ? names[i] : "").font(.system(size: 10)).monospacedDigit().foregroundStyle(Color.ink2)
+                        Text(verbatim: i < names.count ? names[i] : "").font(.text(10)).monospacedDigit().foregroundStyle(Color.ink2)
                             .lineLimit(1).minimumScaleFactor(0.7).frame(width: bar).offset(x: x(i))
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .topLeading).frame(height: 13)
+                .frame(maxWidth: .infinity, alignment: .topLeading).frame(height: TextSize.fit(13))
             }
         }
         .accessibilityElement()

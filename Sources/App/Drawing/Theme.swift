@@ -181,9 +181,9 @@ struct Card<Content: View, Trailing: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.ink)
+                Text(title).font(.text(14, .semibold)).foregroundStyle(Color.ink)
                 Spacer(minLength: 8)
-                trailing.font(.system(size: 12)).foregroundStyle(Color.ink2)
+                trailing.font(.text(12)).foregroundStyle(Color.ink2)
             }
             content
         }

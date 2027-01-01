@@ -2,6 +2,10 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+- Text size in Settings: 100%, 120% or 150%. It enlarges the small text in every window. Large numbers stay as they are, and parts that no longer fit side by side move below each other.
+
 ## [3.1.0] - 2026-12-30
 
 - A calmer look. The eight cards of the overview are now one panel, numbers are larger, and there are fewer frames, shadows, badges and icons.
