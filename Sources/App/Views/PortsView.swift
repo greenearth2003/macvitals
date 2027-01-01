@@ -4,6 +4,7 @@ import SwiftUI
 struct PortsView: View {
     @EnvironmentObject private var feed: Feed
     @EnvironmentObject private var model: Model
+    @Environment(\.stacked) private var stacked
     @State private var picked: Set<UInt64> = []     // empty: every port in use
 
     var body: some View {
@@ -21,7 +22,7 @@ struct PortsView: View {
                         Spacer(minLength: 8)
                         if !picked.isEmpty { Button { picked = [] } label: { Text(tr("Show ports in use")).hoverWords() }.buttonStyle(.plain).foregroundStyle(Color.blue1) }
                     }
-                    .font(.system(size: 11)).foregroundStyle(Color.ink2).lineLimit(1).frame(height: 14)
+                    .font(.text(11)).foregroundStyle(Color.ink2).lineLimit(1).frame(height: TextSize.fit(14))
                 }
                 .guide(.ports)
                 ForEach(feed.now.airpods) { AirPodsStrip(pods: $0) }
@@ -52,7 +53,7 @@ struct PortsView: View {
     }
 
     @ViewBuilder private func cards(_ shown: [PortReading]) -> some View {
-        let across = shown.count == 4 ? 2 : min(shown.count, 3)
+        let across = shown.count == 4 ? 2 : min(shown.count, stacked ? 2 : 3)
         if shown.isEmpty {
             ContentUnavailableView(tr("Nothing is plugged in"), systemImage: "cable.connector", description: Text(tr("Plug something in and it shows up here.")))
                 .frame(maxWidth: .infinity, minHeight: 260)
@@ -67,7 +68,7 @@ struct PortsView: View {
                         }
                         ForEach(row.count..<across, id: \.self) { _ in Color.clear }
                     }
-                    .modifier(RowHeight(least: 290 + 42 * Double(lines), fills: shown.count <= across, taken: Double(feed.now.airpods.count) * (AirPodsStrip.height + 14)))
+                    .modifier(RowHeight(least: TextSize.grow(290, by: 280) + PortCard.pitch * Double(lines), fills: shown.count <= across && !stacked, taken: TextSize.grow(271, by: 90) + Double(feed.now.airpods.count) * (AirPodsStrip.height + 14)))
                 }
             }
         }
@@ -79,7 +80,7 @@ private struct RowHeight: ViewModifier {
     let least: Double, fills: Bool, taken: Double
     func body(content: Content) -> some View {
         if fills {
-            content.containerRelativeFrame(.vertical) { height, _ in min(max(least, height - 271 - taken), least + 190) }
+            content.containerRelativeFrame(.vertical) { height, _ in min(max(least, height - taken), least + 190) }
         } else {
             content.frame(height: least)
         }
@@ -88,6 +89,8 @@ private struct RowHeight: ViewModifier {
 
 private struct PortCard: View {
     let port: PortReading, lines: Int, traces: History.PortTraces, tick: Int
+    /// From one device to the next.
+    static var pitch: Double { TextSize.fit(32) + 10 }
 
     var body: some View {
         Card(title: port.name, trailing: {
@@ -103,7 +106,7 @@ private struct PortCard: View {
                     row(d.icon, d.name.isEmpty ? d.kindName : d.name, detail(d), depth: d.depth, read: d.read, write: d.write, battery: d.battery, charging: d.charging)
                 }
             }
-            .frame(height: 42 * Double(lines) - 10, alignment: .top)       // the same in every card of the row
+            .frame(height: Self.pitch * Double(lines) - 10, alignment: .top)       // the same in every card of the row
             Divider()
             // Two halves of equal height.
             if let input = port.fromCharger { power(input, traces.input, tr("Power in")) } else if let output = port.toDevice { power(output, traces.output, tr("Power out")) }
@@ -112,7 +115,7 @@ private struct PortCard: View {
             } else if port.fromCharger != nil || port.toDevice != nil {
                 charger
             } else {
-                Text(tr("This port does not report its power or data rate.")).font(.system(size: 12)).foregroundStyle(Color.ink2)
+                Text(tr("This port does not report its power or data rate.")).font(.text(12)).foregroundStyle(Color.ink2)
                 Spacer(minLength: 0)
             }
         }
@@ -126,7 +129,7 @@ private struct PortCard: View {
             : (port.toDevice?.watts ?? 0) > 0.05 ? (tr("Powers your device"), "bolt.fill", .blue1)
             : (tr("Connected"), "checkmark.circle.fill", .good)
         return Label { Text(text).foregroundStyle(Color.ink2) } icon: { Image(systemName: icon).foregroundStyle(color) }
-            .font(.system(size: 12)).lineLimit(2).padding(.top, -7)
+            .font(.text(12)).lineLimit(2).padding(.top, -7)
     }
 
     // MARK: devices
@@ -147,24 +150,24 @@ private struct PortCard: View {
     private func row(_ icon: String, _ name: String, _ detail: String, depth: Int = 0, read: Double? = nil, write: Double? = nil, battery: Int? = nil, charging: Bool = false) -> some View {
         let full = battery.map { BatteryLevel.words($0, charging: charging) }
         return HStack(spacing: 10) {
-            Image(systemName: icon).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.ink)
-                .frame(width: 32, height: 32).background(Color.track, in: .rect(cornerRadius: Radius.inner, style: .continuous))
+            Image(systemName: icon).font(.text(13, .medium)).foregroundStyle(Color.ink)
+                .frame(width: TextSize.fit(32), height: TextSize.fit(32)).background(Color.track, in: .rect(cornerRadius: Radius.inner, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 7) {
                     Text(name).foregroundStyle(Color.ink)
                     if let battery { BatteryLevel(level: battery, charging: charging) }
                 }
-                .font(.system(size: 13, weight: .semibold))
-                if !detail.isEmpty { Text(detail).font(.system(size: 11)).foregroundStyle(Color.ink2) }
+                .font(.text(13, .semibold))
+                if !detail.isEmpty { Text(detail).font(.text(11)).foregroundStyle(Color.ink2) }
             }
             .lineLimit(1).truncationMode(.tail)
             if let read, let write {
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: 1) { Live("↓ " + Format.rate(read)); Live("↑ " + Format.rate(write)) }
-                    .font(.system(size: 11)).foregroundStyle(Color.ink2).fixedSize()
+                    .font(.text(11)).foregroundStyle(Color.ink2).fixedSize()
             }
         }
-        .frame(height: 32)
+        .frame(height: TextSize.fit(32))
         .padding(.leading, Double(min(depth, 3)) * 16)
         .help([name, full, detail].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n"))
         .accessibilityElement(children: .combine)
@@ -175,12 +178,12 @@ private struct PortCard: View {
     private func power(_ p: PortReading.Power, _ trace: [Double], _ name: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(name).font(.system(size: 12)).foregroundStyle(Color.ink2)
+                Text(name).font(.text(12)).foregroundStyle(Color.ink2)
                 Spacer(minLength: 0)
-                Live(fmt("%.1f V · %.2f A", p.volts, p.amps)).font(.system(size: 11)).foregroundStyle(Color.ink2)
-                Live(Format.watts(p.watts)).font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.ink)
+                Live(fmt("%.1f V · %.2f A", p.volts, p.amps)).font(.text(11)).foregroundStyle(Color.ink2)
+                Live(Format.watts(p.watts)).font(.text(15, .semibold)).foregroundStyle(Color.ink)
             }
-            .lineLimit(1).frame(height: 18)
+            .lineLimit(1).frame(height: TextSize.fit(18))
             LiveChart(label: name, traces: [Trace(id: tr("Power"), color: .blue1, values: trace)], tick: tick, floor: 4) { fmt("%.0f W", $0) }
         }
         .frame(maxHeight: .infinity)
@@ -204,21 +207,21 @@ private struct PortCard: View {
     }
     private func line(_ name: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(name).font(.system(size: 12)).foregroundStyle(Color.ink2)
+            Text(name).font(.text(12)).foregroundStyle(Color.ink2)
             Spacer(minLength: 8)
-            Live(value).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.ink)
+            Live(value).font(.text(13, .semibold)).foregroundStyle(Color.ink)
         }
-        .lineLimit(1).frame(height: 18)
+        .lineLimit(1).frame(height: TextSize.fit(18))
     }
 
     private func data(_ read: Double, _ write: Double) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Legend(items: [(tr("Read"), .blue1, Format.rate(read)), (tr("Write"), .aqua3, Format.rate(write))]).frame(height: 18)
+            Legend(items: [(tr("Read"), .blue1, Format.rate(read)), (tr("Write"), .aqua3, Format.rate(write))]).frame(height: TextSize.fit(18))
                 .help(tr("Read: into the Mac. Write: out of the Mac. The picture for a display travels separately and is not counted."))
             LiveChart(label: tr("Data"), traces: [Trace(id: tr("Read"), color: .blue1, values: traces.read), Trace(id: tr("Write"), color: .aqua3, values: traces.write)],
                       tick: tick, floor: 65536, format: Format.rate)
             if port.devices.contains(where: { $0.kind == DEVICE_DISPLAY }) {
-                Text(tr("Not counting the picture for the display")).font(.system(size: 11)).foregroundStyle(Color.ink2).lineLimit(1).minimumScaleFactor(0.85)
+                Text(tr("Not counting the picture for the display")).font(.text(11)).foregroundStyle(Color.ink2).lineLimit(1).minimumScaleFactor(0.85)
             }
         }
         .frame(maxHeight: .infinity)
@@ -232,7 +235,7 @@ private struct BatteryLevel: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            Image(systemName: charging ? "bolt.fill" : "battery.\((level + 12) / 25 * 25)percent").font(.system(size: 11)).foregroundStyle(charging ? Color.good : level <= 20 ? .critical : .ink2)
+            Image(systemName: charging ? "bolt.fill" : "battery.\((level + 12) / 25 * 25)percent").font(.text(11)).foregroundStyle(charging ? Color.good : level <= 20 ? .critical : .ink2)
             Live("\(level)%").foregroundStyle(Color.ink)
         }
         .fixedSize()
@@ -242,23 +245,23 @@ private struct BatteryLevel: View {
 
 /// The model of AirPods, and how full each bud and the case are.
 private struct AirPodsStrip: View {
-    static let height = 60.0
+    static var height: Double { TextSize.fit(60) }
     let pods: AirPodsReading
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: pods.icon).font(.system(size: 15, weight: .medium)).foregroundStyle(Color.ink)
-                .frame(width: 32, height: 32).background(Color.track, in: .rect(cornerRadius: Radius.inner, style: .continuous))
+            Image(systemName: pods.icon).font(.text(15, .medium)).foregroundStyle(Color.ink)
+                .frame(width: TextSize.fit(32), height: TextSize.fit(32)).background(Color.track, in: .rect(cornerRadius: Radius.inner, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
-                Text(pods.model).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.ink)
-                Text(status).font(.system(size: 11)).foregroundStyle(Color.ink2)
+                Text(pods.model).font(.text(13, .semibold)).foregroundStyle(Color.ink)
+                Text(status).font(.text(11)).foregroundStyle(Color.ink2).lineLimit(TextSize.current == .normal ? 1 : 2)
             }
             Spacer(minLength: 8)
             HStack(spacing: 24) {
                 ForEach(pods.parts) { part in
                     VStack(alignment: .trailing, spacing: 1) {
-                        BatteryLevel(level: part.level, charging: part.charging).font(.system(size: 13, weight: .semibold))
-                        Text(name(part.id)).font(.system(size: 11)).foregroundStyle(Color.ink2)
+                        BatteryLevel(level: part.level, charging: part.charging).font(.text(13, .semibold))
+                        Text(name(part.id)).font(.text(11)).foregroundStyle(Color.ink2)
                     }
                     .accessibilityElement(children: .combine)
                 }
@@ -296,8 +299,8 @@ private struct FreePort: View {
     var body: some View {
         VStack(spacing: 4) {
             Image(systemName: port.name.hasPrefix("HDMI") ? "display" : port.magsafe ? "powerplug" : "cable.connector").font(.system(size: 18)).foregroundStyle(Color.ink2).frame(height: 24)
-            Text(port.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.ink)
-            Text([tr("Empty"), port.link, port.spot].filter { !$0.isEmpty }.joined(separator: " · ")).font(.system(size: 12)).foregroundStyle(Color.ink2)
+            Text(port.name).font(.text(13, .semibold)).foregroundStyle(Color.ink)
+            Text([tr("Empty"), port.link, port.spot].filter { !$0.isEmpty }.joined(separator: " · ")).font(.text(12)).foregroundStyle(Color.ink2)
         }
         .lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

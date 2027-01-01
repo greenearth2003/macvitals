@@ -80,9 +80,9 @@ struct GuideView: View {
             HStack(spacing: 8) {
                 if step == .welcome { Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 44, height: 44) }
                 if done, [.battery, .ports, .apps, .floating].contains(step) { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.good).transition(.scale.combined(with: .opacity)) }
-                Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.ink).fixedSize(horizontal: false, vertical: true)
+                Text(title).font(.text(16, .semibold)).foregroundStyle(Color.ink).fixedSize(horizontal: false, vertical: true)
             }
-            Text(text).font(.system(size: 13)).foregroundStyle(Color.ink2).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+            Text(text).font(.text(13)).foregroundStyle(Color.ink2).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
             extra
             HStack(spacing: 8) {
                 ViewThatFits(in: .horizontal) { dots; Color.clear.frame(width: 0, height: 6) }
@@ -92,7 +92,7 @@ struct GuideView: View {
                 Button(step == .welcome ? tr("Show me around") : step == .finish ? tr("Start using it") : done ? tr("Next") : tr("Do it for me")) { done ? guide.next() : doIt() }
                     .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).tint(.blue1)
             }
-            .controlSize(.regular).padding(.top, 2)
+            .padding(.top, 2)
             .accessibilityElement(children: .contain)
         }
         .padding(18)
@@ -155,10 +155,10 @@ struct GuideView: View {
             .pickerStyle(.segmented).labelsHidden()
         case .alerts:
             if warn, alerts.allowed == true {
-                Label { Text(tr("Alerts are on")) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.good) }.font(.system(size: 13, weight: .medium))
+                Label { Text(tr("Alerts are on")) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.good) }.font(.text(13, .medium))
             } else if alerts.blocked {
                 Button(tr("Open System Settings")) { HeatAlerts.openSystemSettings() }
-                Text(tr("macOS is not showing notifications from MacVitals.")).font(.system(size: 11)).foregroundStyle(Color.critical)
+                Text(tr("macOS is not showing notifications from MacVitals.")).font(.text(11)).foregroundStyle(Color.critical)
             } else {
                 Button(tr("Allow notifications")) {
                     warn = true
@@ -191,7 +191,7 @@ private struct Spotlight: Shape {
 /// Places the card where it does not cover the spot: below, above, or at a side. In the middle if there is no spot.
 private struct Beside: Layout {
     let spot: CGRect?
-    private let gap = 14.0, edge = 16.0, width = 380.0
+    private let gap = 14.0, edge = 16.0, width = TextSize.fit(380)
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions() }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -203,7 +203,7 @@ private struct Beside: Layout {
             else if spot.minY - gap - size.height >= bounds.minY + edge { at.y = spot.minY - gap - size.height }
             else {
                 let left = spot.minX - gap - edge - bounds.minX, right = bounds.maxX - edge - gap - spot.maxX
-                size = subviews[0].sizeThatFits(.init(width: min(width, max(280, left, right)), height: nil))
+                size = subviews[0].sizeThatFits(.init(width: min(width, max(TextSize.fit(280), left, right)), height: nil))
                 at.y = spot.midY - size.height / 2
                 at.x = right >= min(left, width) ? spot.maxX + gap : spot.minX - gap - size.width
             }

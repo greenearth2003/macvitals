@@ -79,11 +79,12 @@ enum TemperatureUnit: String, CaseIterable {
 private struct FollowsPreferences: ViewModifier {
     @AppStorage(Language.key) private var language = Language.system
     @AppStorage(TemperatureUnit.key) private var unit = TemperatureUnit.celsius
+    @AppStorage(TextSize.key) private var textSize = TextSize.normal
     func body(content: Content) -> some View {
-        content.id("\(language) \(unit)").environment(\.locale, Language.locale)
+        content.id("\(language) \(unit) \(textSize)").environment(\.locale, Language.locale).font(textSize == .normal ? nil : .text(13)).controlSize(textSize == .largest ? .large : .regular)
     }
 }
 extension View {
-    /// Goes on the root view of every window: rebuilds it when the language or the temperature unit changes.
+    /// Goes on the root view of every window: rebuilds it when the language, the temperature unit or the text size changes.
     func followsPreferences() -> some View { modifier(FollowsPreferences()) }
 }

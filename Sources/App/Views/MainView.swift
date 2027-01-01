@@ -27,6 +27,7 @@ struct MainView: View {
             }
         }
         .ignoresSafeArea(edges: .top)
+        .readsStacked()
         .background(Color.page)
         .overlayPreferenceValue(GuideTargets.self) { targets in
             if let step = guide.step { GuideView(step: step, targets: targets).environmentObject(pages.feed(.overview)).ignoresSafeArea() }
@@ -36,7 +37,7 @@ struct MainView: View {
     private var header: some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(model.chip).font(.system(size: 15, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(model.chip).font(.text(15, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 Uptime().environmentObject(pages.feed(pages.current))
             }
             .padding(.leading, 64)   // beside the window buttons
@@ -44,6 +45,8 @@ struct MainView: View {
             ViewThatFits(in: .horizontal) {
                 SectionPicker(icons: true)
                 SectionPicker(icons: false)
+                if TextSize.current == .largest { SectionPicker(icons: false, size: 16) }
+                if TextSize.current != .normal { SectionPicker(icons: false, size: 13) }
             }
             .layoutPriority(1)
             HStack(spacing: 2) {
@@ -88,7 +91,7 @@ private struct Uptime: View {
     @EnvironmentObject private var feed: Feed
     var body: some View {
         if feed.now.ready {
-            Text(tr("Up %@", Format.duration(Int(Date().timeIntervalSince(feed.now.boot) / 60)))).font(.system(size: 11)).monospacedDigit().foregroundStyle(Color.ink2).lineLimit(1).minimumScaleFactor(0.8)
+            Text(tr("Up %@", Format.duration(Int(Date().timeIntervalSince(feed.now.boot) / 60)))).font(.text(11)).monospacedDigit().foregroundStyle(Color.ink2).lineLimit(1).minimumScaleFactor(0.8 / TextSize.scale)
         }
     }
 }
@@ -134,10 +137,11 @@ private struct Page: View {
     }
 }
 
-/// Tabs with a mark that slides to the selected section. In a narrow window they do without their icons.
+/// Tabs with a mark that slides to the selected section. In a narrow window they do without their icons, and then without the larger text.
 private struct SectionPicker: View {
     @EnvironmentObject private var pages: Pages
     let icons: Bool
+    var size = TextSize.fit(13)
 
     private struct Chosen: PreferenceKey {
         static let defaultValue: Anchor<CGRect>? = nil
@@ -155,7 +159,7 @@ private struct SectionPicker: View {
                         if icons { Image(systemName: section.icon) }
                         Text(section.title)
                     }
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(size: size, weight: .medium))
                         .foregroundStyle(chosen ? Color.ink : .ink2)
                         .lineLimit(1).fixedSize()
                         .padding(.horizontal, 12).padding(.vertical, 7)
