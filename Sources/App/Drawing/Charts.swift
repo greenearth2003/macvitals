@@ -34,7 +34,7 @@ struct LiveChart: View {
                     Spacer()
                     Text(tr("Now"))
                 }
-                .font(.system(size: 10)).monospacedDigit().foregroundStyle(Color.ink2).accessibilityHidden(true)
+                .font(.text(10)).monospacedDigit().foregroundStyle(Color.ink2).accessibilityHidden(true)
             }
         }
     }
@@ -47,7 +47,7 @@ struct LiveChart: View {
                     Rectangle().fill(Color.hairline).frame(height: 1).offset(y: (size.height - 1) * Double(i) / 2)
                 }
                 LineLayers(traces: traces, scale: scale, tick: tick)
-                Text(format(scale)).font(.system(size: 10)).monospacedDigit().foregroundStyle(Color.ink2)
+                Text(format(scale)).font(.text(10)).monospacedDigit().foregroundStyle(Color.ink2)
                     .padding(.horizontal, 4).background(Color.card.opacity(0.8), in: .capsule).offset(y: 3)
                 if let hover { crosshair(at: hover, in: size) }
             }
@@ -83,7 +83,7 @@ struct LiveChart: View {
                     }
                 }
             }
-            .font(.system(size: 11)).foregroundStyle(Color.ink)
+            .font(.text(11)).foregroundStyle(Color.ink)
             .padding(.horizontal, 8).padding(.vertical, 5)
             .background(.regularMaterial, in: .rect(cornerRadius: Radius.inner))
             .overlay(RoundedRectangle(cornerRadius: Radius.inner).strokeBorder(Color.hairline))
@@ -107,7 +107,7 @@ struct Legend: View {
                 }
             }
         }
-        .font(.system(size: 12))
+        .font(.text(12))
         .lineLimit(1)
     }
 }

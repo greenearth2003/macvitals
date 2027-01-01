@@ -8,19 +8,20 @@ struct OverviewView: View {
     }
     @EnvironmentObject private var feed: Feed
     @EnvironmentObject private var pages: Pages
+    @Environment(\.stacked) private var stacked
     @AppStorage(Metric.key) private var chosen = Metric.heat
     private var s: Snapshot { feed.now }
     private var h: History { feed.history }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            summary.frame(height: 46).padding(.bottom, 4)
+            summary.frame(height: TextSize.fit(46)).padding(.bottom, 4)
             VStack(spacing: 4) {
-                HStack(spacing: 4) { ForEach(Metric.allCases.prefix(4), id: \.self, content: reading) }.frame(height: 120)
-                HStack(spacing: 4) { ForEach(Metric.allCases.suffix(4), id: \.self, content: reading) }.frame(height: 120)
+                HStack(spacing: 4) { ForEach(Metric.allCases.prefix(4), id: \.self, content: reading) }.frame(height: readingHeight)
+                HStack(spacing: 4) { ForEach(Metric.allCases.suffix(4), id: \.self, content: reading) }.frame(height: readingHeight)
             }
             .padding(Radius.card - Radius.inner).modifier(CardSurface())
-            details.frame(height: 440).guide(.heat)
+            details.frame(height: stacked && [.heat, .memory, .battery].contains(chosen) ? 680 : 440).guide(.heat)
         }
     }
 
@@ -31,16 +32,16 @@ struct OverviewView: View {
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 7) {
-                    Text(condition.sentence).font(.system(size: 22, weight: .semibold)).foregroundStyle(Color.ink)
-                    Image(systemName: condition.icon).font(.system(size: 15)).foregroundStyle(condition.color)
+                    Text(condition.sentence).font(.text(22, .semibold)).foregroundStyle(Color.ink)
+                    Image(systemName: condition.icon).font(.text(15)).foregroundStyle(condition.color)
                 }
-                Text(facts).font(.system(size: 13)).monospacedDigit().foregroundStyle(Color.ink2)
+                Text(facts).font(.text(13)).monospacedDigit().foregroundStyle(Color.ink2)
             }
             .lineLimit(1).minimumScaleFactor(0.8).accessibilityElement(children: .combine)
             if condition.comesFromApps {
                 Spacer(minLength: 12)
                 Button { pages.open(.processes) } label: {
-                    HStack(spacing: 3) { Text(tr("See which apps weigh the most")); Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)) }.font(.system(size: 13)).hoverWords()
+                    HStack(spacing: 3) { Text(tr("See which apps weigh the most")); Image(systemName: "chevron.right").font(.text(9, .semibold)) }.font(.text(13)).hoverWords()
                 }
                 .buttonStyle(.plain).foregroundStyle(Color.blue1).padding(.trailing, 16)
             }
@@ -55,6 +56,8 @@ struct OverviewView: View {
 
     // MARK: readings
 
+    /// Larger text puts the note on a line of its own.
+    private var readingHeight: Double { TextSize.current == .normal ? 120 : TextSize.fit(30) + 94 }
     private struct Face {
         var icon: String, title: String, value: String, note: String
         var trace: [Double]?, top: Double?      // the small chart; without one, a bar shows `share`
@@ -96,14 +99,15 @@ struct OverviewView: View {
         return Button { chosen = metric } label: {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
-                    Image(systemName: face.icon).font(.system(size: 12, weight: .medium)).foregroundStyle(on ? Color.blue1 : .ink2).frame(width: 16)
-                    Text(face.title).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.85)
+                    Image(systemName: face.icon).font(.text(12, .medium)).foregroundStyle(on ? Color.blue1 : .ink2).frame(width: TextSize.fit(16))
+                    Text(face.title).font(.text(13, .medium)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.85)
                     Spacer(minLength: 0)
                     LevelIcon(level: face.level)
                 }
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                let line = TextSize.current == .normal ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 7)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                line {
                     Ticker(face.value, size: 28).fixedSize()
-                    Text(face.note).font(.system(size: 11)).monospacedDigit().foregroundStyle(Color.ink2).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(face.note).font(.text(11)).monospacedDigit().foregroundStyle(Color.ink2).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .padding(.top, 8)
                 Spacer(minLength: 4)
@@ -154,14 +158,15 @@ struct OverviewView: View {
     @ViewBuilder private func link(_ page: Pages.Section?) -> some View {
         if let page {
             Button { pages.open(page) } label: {
-                HStack(spacing: 3) { Text(tr("Open %@", page.title)); Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)) }.hoverWords()
+                HStack(spacing: 3) { Text(tr("Open %@", page.title)); Image(systemName: "chevron.right").font(.text(9, .semibold)) }.hoverWords()
             }
             .buttonStyle(.plain).foregroundStyle(Color.blue1)
         }
     }
-    /// What it is now on the left, how it got there on the right.
+    /// What it is now on the left, how it got there on the right, or below.
     private func halves(@ViewBuilder _ left: () -> some View, @ViewBuilder _ right: () -> some View) -> some View {
-        HStack(alignment: .top, spacing: 24) {
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: 20)) : AnyLayout(HStackLayout(alignment: .top, spacing: 24))
+        return layout {
             VStack(alignment: .leading, spacing: 14, content: left).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             VStack(alignment: .leading, spacing: 12, content: right).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
@@ -171,7 +176,7 @@ struct OverviewView: View {
             if let color { Circle().fill(color).frame(width: 8, height: 8) }
             Fact(name, value)
         }
-        .font(.system(size: 13)).frame(maxHeight: 72)
+        .font(.text(13)).frame(maxHeight: 72)
         .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
     }
 
@@ -187,7 +192,7 @@ struct OverviewView: View {
         let parts: [(String, Color, Double)] = [(tr("Apps"), .blue1, s.memApp), (tr("Wired"), .blue1.opacity(0.65), s.memWired), (tr("Compressed"), .blue1.opacity(0.35), s.memCompressed)]
         return Card(title: tr("Memory"), trailing: { link(.processes) }) {
             halves {
-                BlockLayers(blocks: segments(parts.map { ($0.2 / s.memTotal, $0.1) })).clipShape(.rect(cornerRadius: Radius.small)).frame(height: 24).accessibilityHidden(true)
+                BlockLayers(blocks: Block.segments(parts.map { ($0.2 / s.memTotal, $0.1) }, gap: 0.005)).clipShape(.rect(cornerRadius: Radius.small)).frame(height: 24).accessibilityHidden(true)
                 VStack(spacing: 0) {
                     ForEach(parts, id: \.0) { row($0.0, Format.bytes($0.2), $0.1) }
                     row(tr("Free"), Format.bytes(max(0, s.memTotal - s.memUsed)), .track)
@@ -197,14 +202,6 @@ struct OverviewView: View {
                 plot(tr("Memory"), [(tr("In use"), .blue1, Format.percent(s.memFraction), h.memory)], top: 1, format: Format.percent)
             }
         }
-    }
-    /// Segments end to end, a little apart, then the free remainder.
-    private func segments(_ parts: [(share: Double, color: Color)]) -> [Block] {
-        var x = 0.0
-        return parts.map { part in
-            defer { x += part.share }
-            return Block(frame: CGRect(x: x, y: 0, width: max(0, part.share - 0.005), height: 1), color: part.color)
-        } + [Block(frame: CGRect(x: x, y: 0, width: max(0, 1 - x), height: 1), color: .track)]
     }
 
     private var battery: some View {
@@ -230,7 +227,7 @@ struct LevelIcon: View {
     var body: some View {
         if level != .normal {
             Image(systemName: level == .hot ? "flame.fill" : "exclamationmark.triangle.fill")
-                .font(.system(size: 10)).foregroundStyle(level == .hot ? Color.critical : .warning)
+                .font(.text(10)).foregroundStyle(level == .hot ? Color.critical : .warning)
                 .transition(.scale.combined(with: .opacity))
                 .accessibilityLabel(level == .hot ? tr("very hot") : tr("hot"))
         }
@@ -247,7 +244,7 @@ struct ThermalBadge: View {
         default: (tr("Unknown"), "questionmark.circle", .ink2)
         }
         Label { Text(word).foregroundStyle(Color.ink2) } icon: { Image(systemName: icon).foregroundStyle(color) }
-            .font(.system(size: 12, weight: .medium))
+            .font(.text(12, .medium))
             .animation(.easeInOut(duration: 0.3), value: level)
     }
 }
@@ -264,18 +261,19 @@ struct HeatTable: View {
                 Text(tr("Now")).frame(width: Self.now, alignment: .trailing)
                 Text(tr("Highest")).frame(width: Self.highest, alignment: .trailing)
             }
-            .font(.system(size: 11)).foregroundStyle(Color.ink2).lineLimit(1).padding(.bottom, 5)
+            .font(.text(11)).foregroundStyle(Color.ink2).lineLimit(1).padding(.bottom, 5)
             ForEach(parts, id: \.0) { line($0.0, $0.1) }
         }
         .accessibilityElement()
         .accessibilityLabel(tr("Temperature by component"))
         .accessibilityValue(parts.map { "\($0.0) \(Format.temp($0.1?.now))" }.joined(separator: ", "))
     }
-    private static let now = 74.0, highest = 62.0
+    private static var now: Double { TextSize.fit(74) }
+    private static var highest: Double { TextSize.fit(62) }
 
     private func line(_ name: String, _ r: SensorReading?) -> some View {
         HStack(spacing: 12) {
-            Text(name).foregroundStyle(Color.ink).frame(width: 118, alignment: .leading)
+            Text(name).foregroundStyle(Color.ink).frame(width: TextSize.fit(118), alignment: .leading)
             Meter(value: r?.heat ?? 0, color: (r?.level ?? .normal).color)
             HStack(spacing: 4) {
                 LevelIcon(level: r?.level ?? .normal)
@@ -284,7 +282,7 @@ struct HeatTable: View {
             .frame(width: Self.now, alignment: .trailing)
             Live(Format.temp1(r?.max)).foregroundStyle(Color.ink2).frame(width: Self.highest, alignment: .trailing)
         }
-        .font(.system(size: 13)).lineLimit(1).minimumScaleFactor(0.8)
+        .font(.text(13)).lineLimit(1).minimumScaleFactor(0.8)
         .frame(maxHeight: .infinity)
         .contentShape(.rect)
         .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }

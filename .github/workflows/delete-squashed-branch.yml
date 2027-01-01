@@ -1,0 +1,40 @@
+# Squashing leaves a branch that still looks unmerged, and that is easily merged a second time. This deletes it.
+# GitHub's own setting would do so after every kind of merge. Branches that were merged or rebased are kept.
+name: Delete squashed branch
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+permissions: {}
+jobs:
+  delete:
+    # A branch in somebody's fork is theirs to delete.
+    if: github.event.pull_request.merged && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write       # delete the branch
+      pull-requests: read   # see whether another pull request needs it
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          MERGED_AS: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          # GitHub does not say how it merged. A merge commit has two parents. A squashed commit has one and
+          # is committed by GitHub (web-flow), while a rebased commit is committed by the person who merged.
+          kind=$(gh api "repos/$GH_REPO/commits/$MERGED_AS" --jq '"\(.parents | length) \(.committer.login)"')
+          if [ "$kind" != "1 web-flow" ]; then echo "Not squashed ($kind), so $BRANCH stays."; exit; fi
+
+          tip=$(gh api "repos/$GH_REPO/git/matching-refs/heads/$BRANCH" --jq ".[] | select(.ref == \"refs/heads/$BRANCH\") | .object.sha")
+          if [ -z "$tip" ]; then echo "$BRANCH is already gone."; exit; fi
+          if [ "$tip" != "$HEAD" ]; then echo "$BRANCH has newer commits, so it stays."; exit; fi
+
+          users=$(gh pr list --head "$BRANCH" --json number --jq length)
+          targets=$(gh pr list --base "$BRANCH" --json number --jq length)
+          if [ "$((users + targets))" -gt 0 ]; then echo "Another open pull request needs $BRANCH, so it stays."; exit; fi
+
+          gh api --method DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH"
+          echo "Deleted $BRANCH."

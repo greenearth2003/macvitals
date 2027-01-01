@@ -11,7 +11,8 @@ final class FloatingWindow: NSObject, ObservableObject, NSWindowDelegate {
     @Published private(set) var shown = false
     @Published private(set) var expanded = UserDefaults.standard.object(forKey: "floatingExpanded") as? Bool ?? true
 
-    static let compactSize = NSSize(width: 252, height: 40), expandedSize = NSSize(width: 252, height: 196)
+    static var compactSize: NSSize { NSSize(width: TextSize.fit(252), height: TextSize.fit(40)) }
+    static var expandedSize: NSSize { NSSize(width: TextSize.fit(252), height: TextSize.grow(196, by: 64)) }
     var sizeChanged: (() -> Void)?
     private let model: Model
     private var panel: FloatingPanel?
@@ -47,6 +48,15 @@ final class FloatingWindow: NSObject, ObservableObject, NSWindowDelegate {
         withAnimation(.snappy(duration: 0.25)) { expanded = on }
         sizeChanged?()
         move(panel, to: Self.fitted(resized(goal ?? panel.frame), on: panel.screen, snap: false))
+    }
+
+    /// Takes on the size for the new text size, at once, as the text does.
+    func refit() {
+        guard let panel else { return }
+        let frame = Self.fitted(resized(goal ?? panel.frame), on: panel.screen, snap: false)
+        goal = nil
+        panel.setFrame(frame, display: true)
+        UserDefaults.standard.set(NSStringFromPoint(NSPoint(x: frame.minX, y: frame.maxY)), forKey: "floatingTopLeft")
     }
 
     /// The frame at the current size, with its top edge where it was.
@@ -171,7 +181,7 @@ struct FloatingContent: View {
 
     var body: some View {
         let size = expanded ? FloatingWindow.expandedSize : FloatingWindow.compactSize
-        let shape = RoundedRectangle(cornerRadius: expanded ? 16 : 20, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: expanded ? 16 : size.height / 2, style: .continuous)
         ZStack(alignment: .top) {
             if expanded { full.transition(.opacity) } else { pill.transition(.opacity) }
         }
@@ -196,10 +206,10 @@ struct FloatingContent: View {
     }
     private func item(_ icon: String, _ text: String, _ level: SensorReading.Level = .normal) -> some View {
         HStack(spacing: 5) {
-            Image(systemName: level == .normal ? icon : "flame.fill").font(.system(size: 12)).foregroundStyle(level == .hot ? Color.critical : level == .warm ? .warning : .ink2)
-            Live(text).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.ink)
+            Image(systemName: level == .normal ? icon : "flame.fill").font(.text(12)).foregroundStyle(level == .hot ? Color.critical : level == .warm ? .warning : .ink2)
+            Live(text).font(.text(14, .semibold)).foregroundStyle(Color.ink)
         }
-        .frame(minWidth: 58)
+        .frame(minWidth: TextSize.fit(58))
     }
 
     private var full: some View {
@@ -207,7 +217,7 @@ struct FloatingContent: View {
             HStack(alignment: .center, spacing: 6) {
                 Degrees(value: temp, size: 24)
                 LevelIcon(level: hottest)
-                Text("CPU").font(.system(size: 11)).foregroundStyle(Color.ink2)
+                Text("CPU").font(.text(11)).foregroundStyle(Color.ink2)
             }
             LiveChart(label: tr("CPU temperature"), traces: [Trace(id: "CPU", color: .blue1, values: feed.history.cpuTemp)], tick: s.tick, top: 120, times: false) { Format.temp0($0) }
                 .frame(height: 44)
@@ -223,7 +233,7 @@ struct FloatingContent: View {
                 Spacer()
                 Label(Format.watts(s.systemWatts), systemImage: s.source?.icon ?? "bolt").help(s.source?.explanation ?? tr("System power"))
             }
-            .labelStyle(TightLabel()).font(.system(size: 11)).monospacedDigit().foregroundStyle(Color.ink2).lineLimit(1)
+            .labelStyle(TightLabel()).font(.text(11)).monospacedDigit().foregroundStyle(Color.ink2).lineLimit(1)
         }
         .padding(14)
     }
@@ -258,9 +268,9 @@ struct MeterRow: View {
     let name: String, value: Double, text: String
     var body: some View {
         HStack(spacing: 10) {
-            Text(name).font(.system(size: 12)).foregroundStyle(Color.ink2).frame(width: 52, alignment: .leading)
+            Text(name).font(.text(12)).foregroundStyle(Color.ink2).frame(width: TextSize.fit(52), alignment: .leading)
             Meter(value: value)
-            Live(text).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.ink).frame(width: 38, alignment: .trailing)
+            Live(text).font(.text(12, .semibold)).foregroundStyle(Color.ink).frame(width: TextSize.fit(38), alignment: .trailing)
         }
         .accessibilityElement(children: .combine)
     }

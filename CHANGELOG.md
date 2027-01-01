@@ -2,6 +2,11 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+- Text size in Settings: 100%, 120% or 150%. It enlarges the small text in every window. Large numbers stay as they are, and parts that no longer fit side by side move below each other.
+- The Compute page shows how fast the GPU runs as one bar: slow, medium, fast and idle. The twelve columns for its clock speeds looked like cores. Point at the bar to see every clock speed.
+
 ## [3.1.0] - 2026-12-30
 
 - A calmer look. The eight cards of the overview are now one panel, numbers are larger, and there are fewer frames, shadows, badges and icons.

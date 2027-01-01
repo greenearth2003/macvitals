@@ -10,6 +10,7 @@ struct SettingsView: View {
     @AppStorage(Look.key) private var look = Look.system
     @AppStorage(Language.key) private var language = Language.system
     @AppStorage(TemperatureUnit.key) private var unit = TemperatureUnit.celsius
+    @AppStorage(TextSize.key) private var textSize = TextSize.normal
     @AppStorage("menuBar") private var menuBar = "both"
     @AppStorage("interval") private var interval = 2.0
 
@@ -31,6 +32,12 @@ struct SettingsView: View {
                 Text(tr("Dark")).tag(Look.dark)
             }
             .onChange(of: look) { look.apply() }
+            Picker(selection: Binding(get: { textSize }, set: { $0.apply(); floating.refit() })) {
+                ForEach(TextSize.allCases, id: \.self) { Text(verbatim: "\($0.rawValue)%").tag($0) }
+            } label: {
+                Text(tr("Text size"))
+                Text(tr("Enlarges the small text. Large numbers stay as they are."))
+            }
             Picker(tr("Menu bar shows"), selection: $menuBar) {
                 Text(tr("Temperature and CPU")).tag("both")
                 Text(tr("Temperature")).tag("temp")
@@ -45,7 +52,7 @@ struct SettingsView: View {
             }
             .onChange(of: interval) { model.updateDemand() }
             Text(tr("With only the menu bar showing, MacVitals updates every 5 seconds and measures just what is shown there."))
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.text(12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Toggle(tr("Floating window"), isOn: Binding(get: { floating.shown }, set: { $0 ? floating.show() : floating.hide() }))
             Slider(value: $opacity, in: 0.4...1) { Text(tr("Floating window opacity")) }.onChange(of: opacity) { floating.applyOpacity() }
             Toggle(isOn: $warn) {
@@ -62,16 +69,16 @@ struct SettingsView: View {
             }
             if warn, alerts.blocked {
                 HStack {
-                    Text(tr("macOS is not showing notifications from MacVitals.")).font(.callout).foregroundStyle(Color.critical)
+                    Text(tr("macOS is not showing notifications from MacVitals.")).font(.text(12)).foregroundStyle(Color.critical)
                     Spacer()
                     Button(tr("Open System Settings")) { HeatAlerts.openSystemSettings() }
                 }
             }
             LoginToggle()
             Text(tr("Leave it running and it records battery readings every 30 minutes, which improves the wear estimate. They stay on this Mac."))
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.text(12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
-        .formStyle(.grouped).frame(width: 420, height: 600)
+        .formStyle(.grouped).frame(width: TextSize.fit(420), height: TextSize.grow(600, by: 200))
         .onAppear { if warn { alerts.askPermission() } }
     }
 }
@@ -165,7 +172,7 @@ struct LoginToggle: View {
                 atLogin = SMAppService.mainApp.status == .enabled
             }
         }
-        if let problem { Text(problem).font(.callout).foregroundStyle(Color.critical) }
+        if let problem { Text(problem).font(.text(12)).foregroundStyle(Color.critical) }
     }
 }
 
@@ -191,7 +198,7 @@ private struct LimitSlider: View {
                 }
                 Slider(value: Binding(get: { value }, set: { value = unit.toCelsius(unit.from(celsius: $0).rounded()) }), in: limit.range) { Text(title) }
                     .labelsHidden().frame(width: 150).accessibilityValue(Format.temp0(value))
-                Text(Format.temp0(value)).monospacedDigit().frame(width: 52, alignment: .trailing)
+                Text(Format.temp0(value)).monospacedDigit().frame(width: TextSize.fit(52), alignment: .trailing)
             }
         }
     }
