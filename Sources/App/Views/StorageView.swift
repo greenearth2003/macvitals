@@ -36,7 +36,7 @@ struct StorageView: View {
                     .font(.text(12, .medium)).foregroundStyle(Color.ink)
                 }
             }
-            BlockLayers(blocks: bar(used.map { ($0.2 / s.diskTotal, $0.1) })).clipShape(.rect(cornerRadius: Radius.small)).frame(height: 22)
+            BlockLayers(blocks: Block.segments(used.map { ($0.2 / s.diskTotal, $0.1) }, gap: 0.003)).clipShape(.rect(cornerRadius: Radius.small)).frame(height: 22)
                 .accessibilityElement().accessibilityLabel(tr("Space")).accessibilityValue(tr("%@ in use", Format.percent(s.diskFraction)))
             VStack(spacing: 0) {
                 ForEach(used, id: \.0) { row($0.0, $0.1, $0.2) }
@@ -46,13 +46,6 @@ struct StorageView: View {
                 }
             }
         }
-    }
-    private func bar(_ parts: [(share: Double, color: Color)]) -> [Block] {
-        var x = 0.0
-        return parts.map { part in
-            defer { x += part.share }
-            return Block(frame: CGRect(x: x, y: 0, width: max(0, part.share - 0.003), height: 1), color: part.color)
-        } + [Block(frame: CGRect(x: x, y: 0, width: max(0, 1 - x), height: 1), color: .track)]
     }
     private func row(_ name: String, _ color: Color?, _ bytes: Double) -> some View {
         HStack(spacing: 8) {

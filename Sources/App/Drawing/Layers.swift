@@ -195,6 +195,15 @@ struct Block: Equatable {
     var color: Color
     var radius: CGFloat = 0
     var minimum: CGFloat = 0   // points, along the side that varies
+
+    /// Parts of a whole end to end, `gap` apart, and then what remains.
+    static func segments(_ parts: [(share: Double, color: Color)], gap: Double) -> [Block] {
+        var x = 0.0
+        return parts.map { part in
+            defer { x += part.share }
+            return Block(frame: CGRect(x: x, y: 0, width: max(0, part.share - gap), height: 1), color: part.color)
+        } + [Block(frame: CGRect(x: x, y: 0, width: max(0, 1 - x), height: 1), color: .track)]
+    }
 }
 
 struct BlockLayers: NSViewRepresentable {

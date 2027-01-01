@@ -192,7 +192,7 @@ struct OverviewView: View {
         let parts: [(String, Color, Double)] = [(tr("Apps"), .blue1, s.memApp), (tr("Wired"), .blue1.opacity(0.65), s.memWired), (tr("Compressed"), .blue1.opacity(0.35), s.memCompressed)]
         return Card(title: tr("Memory"), trailing: { link(.processes) }) {
             halves {
-                BlockLayers(blocks: segments(parts.map { ($0.2 / s.memTotal, $0.1) })).clipShape(.rect(cornerRadius: Radius.small)).frame(height: 24).accessibilityHidden(true)
+                BlockLayers(blocks: Block.segments(parts.map { ($0.2 / s.memTotal, $0.1) }, gap: 0.005)).clipShape(.rect(cornerRadius: Radius.small)).frame(height: 24).accessibilityHidden(true)
                 VStack(spacing: 0) {
                     ForEach(parts, id: \.0) { row($0.0, Format.bytes($0.2), $0.1) }
                     row(tr("Free"), Format.bytes(max(0, s.memTotal - s.memUsed)), .track)
@@ -202,14 +202,6 @@ struct OverviewView: View {
                 plot(tr("Memory"), [(tr("In use"), .blue1, Format.percent(s.memFraction), h.memory)], top: 1, format: Format.percent)
             }
         }
-    }
-    /// Segments end to end, a little apart, then the free remainder.
-    private func segments(_ parts: [(share: Double, color: Color)]) -> [Block] {
-        var x = 0.0
-        return parts.map { part in
-            defer { x += part.share }
-            return Block(frame: CGRect(x: x, y: 0, width: max(0, part.share - 0.005), height: 1), color: part.color)
-        } + [Block(frame: CGRect(x: x, y: 0, width: max(0, 1 - x), height: 1), color: .track)]
     }
 
     private var battery: some View {

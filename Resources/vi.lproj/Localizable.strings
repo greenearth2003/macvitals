@@ -92,8 +92,12 @@
 "%.2f of %.2f GHz" = "%.2f / %.2f GHz";
 "Idle" = "Nghỉ";
 "Memory in use" = "RAM đang dùng";
-"Time at each clock speed, in GHz" = "Thời gian chạy ở từng mức xung nhịp, tính bằng GHz";
-"The full height is all of the time. Bars on the right mean that the GPU works at full speed." = "Cột cao hết cỡ là chạy ở mức đó suốt. Các cột bên phải cao nghĩa là GPU đang chạy hết tốc độ.";
+"How fast the GPU runs" = "GPU chạy nhanh cỡ nào";
+"All %d cores together" = "Tính chung cả %d nhân";
+"All cores together" = "Tính chung mọi nhân";
+"Slow" = "Chậm";
+"Medium" = "Vừa";
+"Fast" = "Nhanh";
 "macOS reports the GPU as a whole, not core by core." = "macOS chỉ cho biết số liệu của cả GPU, không có riêng từng nhân.";
 "Load average" = "Tải trung bình";
 "Tasks running or waiting for a core, over the last 1, 5 and 15 minutes. This Mac has %d cores." = "Số việc đang chạy hoặc chờ đến lượt, tính trong 1, 5 và 15 phút qua. Máy này có %d nhân CPU.";
